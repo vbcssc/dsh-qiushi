@@ -13,15 +13,25 @@
 # The bundle-patch format offers no inheritance and no deep merge, so the whole list
 # must be restated here.
 #
-# This bundle also mounts qiushi-methodology (dsh-qiushi/methodology): the
-# 求是 methodology as one always-on prompt section at order -400, before the persona.
-# Its text is text/methodology.md, copied from dsh-qiushi-ptc-team by npm run preset;
-# scripts/check-patch.mjs fails when the copies differ.
+# This bundle mounts two of its own rows after the last base row:
 #
-# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row and gates
-# NO delegation row: the five subagent* rows and zcode-subagent-return-guidance are
-# inherited enabled, so delegation is the base bundle's subagent / subagent_fork /
-# subagent_explore / subagent_general set rather than spawn_teammate.
+#   qiushi-methodology   (dsh-qiushi/methodology)   prompt section, order -400
+#   qiushi-crew          (dsh-qiushi/crew)          the dispatch_crew tool
+#
+# The methodology text is text/methodology.md, copied from dsh-qiushi-ptc-team by
+# npm run preset; scripts/check-patch.mjs fails when the copies differ.
+#
+# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row, so
+# delegation is the base bundle's subagent / subagent_fork / subagent_explore /
+# subagent_general set rather than spawn_teammate.
+#
+# The two upstream orchestration rows ARE gated (see GATED_ORCHESTRATION_ROWS):
+# `workflow-ptc` starts each worker with a prompt alone, so a caller cannot attach a
+# required procedure to it and nothing verifies that one was followed. `qiushi-crew`
+# exists to do exactly that, and two fan-out tools with different guarantees would
+# leave the model choosing between them on cost rather than on suitability.
+# A crew member inherits the CALLER's preset, which is intended: it is the same kind
+# of agent as its dispatcher and reads the same methodology.
 #
 # Each named subagent is a plain tool-subagent row with no `agentPreset`: DSH 0.2.1
 # removed `persona`/`toolFilter` and a child preset REPLACES the parent inheritance
@@ -281,10 +291,12 @@
                   toolName: subagent_fork
               - id: workflow-ptc
                 name: '@deepseek-ai/dsh-workflow-ptc'
+                disabled: true
                 config:
                   provider: spawn
               - id: tool-workflow
                 name: '@deepseek-ai/dsh-tool-workflow'
+                disabled: true
               - id: tool-subagent-zcode-explore
                 name: '@deepseek-ai/dsh-tool-subagent'
                 config:
@@ -334,4 +346,6 @@
             name: 'dsh-zcode-mode/record-nudge'
           - id: qiushi-methodology
             name: 'dsh-qiushi/methodology'
+          - id: qiushi-crew
+            name: 'dsh-qiushi/crew'
 

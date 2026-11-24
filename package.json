@@ -13,7 +13,8 @@
     ".": "./src/index.js",
     "./methodology": "./src/methodology.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./crew": "./src/crew.js"
   },
   "dsh": {
     "bundle": {
@@ -30,7 +31,7 @@
   "scripts": {
     "preset": "node scripts/make-preset.mjs",
     "check": "node scripts/check-patch.mjs",
-    "unit": "node scripts/unit-methodology.mjs"
+    "unit": "node scripts/unit-methodology.mjs && node scripts/unit-crew.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",

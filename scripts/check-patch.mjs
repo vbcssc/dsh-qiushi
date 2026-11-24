@@ -29,15 +29,20 @@
  *   7. regenerating reproduces the file byte for byte.
  */
 
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import {
+  CREW_MODULE,
+  CREW_ROW_ID,
+  GATED_ORCHESTRATION_ROWS,
   METHODOLOGY_FILE,
   METHODOLOGY_MODULE,
   METHODOLOGY_ROW_ID,
   METHODOLOGY_SOURCE,
   PRESET,
   PRESET_PATH,
+  ROOT,
   render,
 } from './make-preset.mjs'
 import { PRESET as ZCODE_PRESET } from '../../dsh-zcode/scripts/make-preset.mjs'
@@ -102,6 +107,35 @@ check('the section renders before the persona', SECTION_ORDER < 0)
 check('the section renders after the PTC lead', SECTION_ORDER > -500)
 check('the section order is not a value another row already uses',
   !patch.includes('order: ' + SECTION_ORDER + '\n'))
+
+// 4b. The crew row and the orchestration rows it replaces.
+check('the crew row is mounted', patch.includes('          - id: ' + CREW_ROW_ID + '\n'))
+check('the crew row names this bundle\'s module',
+  patch.includes("name: '" + CREW_MODULE + "'"))
+check('the crew row follows the methodology row in the same preset block',
+  patch.indexOf('- id: ' + CREW_ROW_ID) > patch.indexOf('- id: ' + METHODOLOGY_ROW_ID))
+check('the crew module is a real file on disk',
+  existsSync(join(ROOT, 'src', 'crew.js')))
+check('the crew flow prose is a real file on disk',
+  existsSync(join(ROOT, 'text', 'crew-flow.md')))
+// Both upstream orchestration rows must be gated, and each gate must sit under its OWN row.
+// A gate that lands once for two rows leaves the model a second fan-out path whose workers
+// carry no procedure at all, which is the one outcome this bundle exists to prevent.
+for (const id of GATED_ORCHESTRATION_ROWS) {
+  const at = patch.indexOf('              - id: ' + id + '\n')
+  check('orchestration row "' + id + '" is present', at !== -1)
+  const after = patch.slice(at, at + 220)
+  check('orchestration row "' + id + '" is gated', /\n {16}disabled: true\n/.test(after))
+}
+check('no orchestration row other than the declared two is gated',
+  (patch.match(/^ {16}disabled: true$/gm) ?? []).length === GATED_ORCHESTRATION_ROWS.length)
+// The gate must not have eaten the rows it sits between.
+for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork',
+  'tool-subagent-zcode-explore', 'tool-subagent-zcode-general']) {
+  const at = patch.indexOf('              - id: ' + id + '\n')
+  check('delegation row "' + id + '" survives ungated',
+    at !== -1 && !/\n {16}disabled: true\n/.test(patch.slice(at, at + 220)))
+}
 
 // 5. The text itself.
 const required = [

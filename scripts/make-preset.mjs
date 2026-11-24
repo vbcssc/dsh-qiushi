@@ -83,6 +83,25 @@ export const PRESET = {
 export const METHODOLOGY_MODULE = 'dsh-qiushi/methodology'
 export const METHODOLOGY_ROW_ID = 'qiushi-methodology'
 
+/** The crew dispatcher row this bundle adds, and its module path. */
+export const CREW_MODULE = 'dsh-qiushi/crew'
+export const CREW_ROW_ID = 'qiushi-crew'
+
+/**
+ * Upstream orchestration rows this bundle gates.
+ *
+ * `dsh-qiushi` ships them enabled, inherited from `dsh-zcode`. They are gated here because
+ * this bundle now has its own orchestrator, and the two do not compose: upstream
+ * `workflow-ptc` starts workers with a prompt alone, so a caller cannot attach a required
+ * procedure to them, while `dispatch_crew` exists precisely to attach one and verify it.
+ * Leaving both mounted would give the model two fan-out tools whose guarantees differ, and
+ * nothing in either result would say which one ran.
+ */
+export const GATED_ORCHESTRATION_ROWS = [
+  'workflow-ptc',
+  'tool-workflow',
+]
+
 /**
  * The row this bundle's own row follows.
  *
@@ -152,13 +171,60 @@ export function appendMethodologyRow(text) {
   const appended = [
     '          - id: ' + METHODOLOGY_ROW_ID,
     "            name: '" + METHODOLOGY_MODULE + "'",
+    '          - id: ' + CREW_ROW_ID,
+    "            name: '" + CREW_MODULE + "'",
   ].join('\n')
   const cut = at + BASE_LAST_ROW_ANCHOR.length
   const patched = text.slice(0, cut) + '\n' + appended + text.slice(cut)
   // Fold back: removing exactly the insertion must recover the input byte for byte.
   if (patched.replace('\n' + appended, '') !== text) {
-    throw new Error('methodology row addition touched bytes outside the appended rows')
+    throw new Error('own-row addition touched bytes outside the appended rows')
   }
+  return patched
+}
+
+/**
+ * Gate {@link GATED_ORCHESTRATION_ROWS} by inserting `disabled: true` under each `name:`.
+ *
+ * Offsets are recorded against the ORIGINAL text and folded back by offset. A
+ * `String.replace` fold-back cannot work here: the gate text is identical for every row, so
+ * removing it would consume the first occurrence twice and report a stray edit. That is the
+ * defect `dsh-zcode-team`'s `disableDelegationRows` carries, which is why it is not reused.
+ * @param text - the rendered patch.
+ * @returns the patch with both orchestration rows gated.
+ * @throws when a row is missing, appears twice, or already carries a gate.
+ */
+export function gateOrchestrationRows(text) {
+  const inserts = []
+  const gateLine = ' '.repeat(16) + 'disabled: true\n'
+  for (const id of GATED_ORCHESTRATION_ROWS) {
+    const pattern = new RegExp('^ {14}- id: ' + id + '\\n {16}name: [^\\n]*\\n', 'gm')
+    const matches = [...text.matchAll(pattern)]
+    if (matches.length === 0) {
+      throw new Error('orchestration row `' + id + '` not found at indent 14 in its id/name form')
+    }
+    if (matches.length !== 1) {
+      throw new Error('orchestration row `' + id + '` appears ' + matches.length + ' times; expected one')
+    }
+    const [match] = matches
+    const at = match.index + match[0].length
+    if (text.startsWith(' '.repeat(16) + 'disabled:', at)) {
+      throw new Error('orchestration row `' + id + '` already carries a gate; set it there instead')
+    }
+    inserts.push({ at, gate: gateLine })
+  }
+  let patched = text
+  for (const { at, gate } of [...inserts].sort((a, b) => b.at - a.at)) {
+    patched = patched.slice(0, at) + gate + patched.slice(at)
+  }
+  let folded = patched
+  for (const { at, gate } of [...inserts].sort((a, b) => a.at - b.at)) {
+    if (folded.slice(at, at + gate.length) !== gate) {
+      throw new Error('orchestration gate did not land at its recorded offset')
+    }
+    folded = folded.slice(0, at) + folded.slice(at + gate.length)
+  }
+  if (folded !== text) throw new Error('orchestration gates touched bytes outside the gated rows')
   return patched
 }
 
@@ -180,15 +246,25 @@ export function annotateHeader(text) {
   if (!text.includes(anchor)) throw new Error('header anchor sentence not found in render output')
   const note = [
     '#',
-    '# This bundle also mounts qiushi-methodology (dsh-qiushi/methodology): the',
-    '# 求是 methodology as one always-on prompt section at order -400, before the persona.',
-    '# Its text is text/methodology.md, copied from dsh-qiushi-ptc-team by npm run preset;',
-    '# scripts/check-patch.mjs fails when the copies differ.',
+    '# This bundle mounts two of its own rows after the last base row:',
     '#',
-    '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row and gates',
-    '# NO delegation row: the five subagent* rows and zcode-subagent-return-guidance are',
-    '# inherited enabled, so delegation is the base bundle\'s subagent / subagent_fork /',
-    '# subagent_explore / subagent_general set rather than spawn_teammate.',
+    '#   qiushi-methodology   (dsh-qiushi/methodology)   prompt section, order -400',
+    '#   qiushi-crew          (dsh-qiushi/crew)          the dispatch_crew tool',
+    '#',
+    '# The methodology text is text/methodology.md, copied from dsh-qiushi-ptc-team by',
+    '# npm run preset; scripts/check-patch.mjs fails when the copies differ.',
+    '#',
+    '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row, so',
+    '# delegation is the base bundle\'s subagent / subagent_fork / subagent_explore /',
+    '# subagent_general set rather than spawn_teammate.',
+    '#',
+    '# The two upstream orchestration rows ARE gated (see GATED_ORCHESTRATION_ROWS):',
+    '# `workflow-ptc` starts each worker with a prompt alone, so a caller cannot attach a',
+    '# required procedure to it and nothing verifies that one was followed. `qiushi-crew`',
+    '# exists to do exactly that, and two fan-out tools with different guarantees would',
+    '# leave the model choosing between them on cost rather than on suitability.',
+    '# A crew member inherits the CALLER\'s preset, which is intended: it is the same kind',
+    '# of agent as its dispatcher and reads the same methodology.',
   ].join('\n')
   const patched = text.replace(anchor, anchor + note + '\n')
   if (patched === text) throw new Error('header annotation did not land')
@@ -201,7 +277,7 @@ export function annotateHeader(text) {
  * @returns the complete patch file text.
  */
 export function render(args) {
-  return annotateHeader(renamePreset(appendMethodologyRow(renderZcode(args))))
+  return annotateHeader(renamePreset(appendMethodologyRow(gateOrchestrationRows(renderZcode(args)))))
 }
 
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
