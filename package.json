@@ -1,0 +1,40 @@
+{
+  "name": "dsh-qiushi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "求是模式 — ZCode 的原生工具列表与具名子代理之上，把求是方法论（实事求是 / 主要矛盾 / 集中兵力 / 实践循环 / 自我批评）提炼成常驻提示词；与本族的 Team 预设不同，这里保留 subagent 系列作为委派通道，不挂载任何 Team 工具。",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./methodology": "./src/methodology.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "src",
+    "text",
+    "cordis.patch.yml",
+    "INSTALL.md",
+    "README.md"
+  ],
+  "scripts": {
+    "preset": "node scripts/make-preset.mjs",
+    "check": "node scripts/check-patch.mjs",
+    "unit": "node scripts/unit-methodology.mjs"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0",
+    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.1 <0.3.0-0",
+    "dsh-zcode": "*"
+  }
+}

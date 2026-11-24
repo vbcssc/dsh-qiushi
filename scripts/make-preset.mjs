@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+/**
+ * make-preset.mjs — the ONLY writer of this bundle's cordis.patch.yml.
+ *
+ * This bundle is `dsh-zcode` with one addition: a prompt row that mounts
+ * `src/methodology.js`, carrying the 求是 methodology as one always-on section. The
+ * composition itself is untouched — the named subagent rows stay enabled, the
+ * delegation group keeps all six of its rows, and no Team row is added.
+ *
+ * ## Why this derives from `dsh-zcode` and not from `dsh-qiushi-team`
+ *
+ * The Team bundles in this family reach their delegation shape the hard way: they
+ * gate the five `subagent*` rows, drop `zcode-subagent-return-guidance`, and replace
+ * the persona's `# Delegation` body, because Team re-registers `send_message` /
+ * `list_agents` / `interrupt_agent` itself and a duplicate registration throws at
+ * load. Deriving this bundle from one of them would mean inverting all three steps.
+ * Each inversion has to be proven, and each one leaves a place where a later upstream
+ * change could produce a preset that looks de-Teamed but still carries a Team-shaped
+ * constraint. Deriving from the base bundle instead adds the methodology section to a
+ * composition that never had the Team shape, so "no Team tools, no Team discipline"
+ * is what the parent already is rather than something this generator removes.
+ *
+ * ## Why the prose is shared with the other two bundles
+ *
+ * The methodology says how to decide what to do, never how to call a tool and never
+ * how to hand work to another agent. That makes it true in all three presentations:
+ * native tools here, Team delegation in `dsh-qiushi-team`, and `run_code` in
+ * `dsh-qiushi-ptc-team`. It is kept in ONE authored file
+ * (`dsh-qiushi-ptc-team/text/methodology.md`) and copied here at generation time;
+ * `scripts/check-patch.mjs` fails when the copies differ, so an edit cannot land in
+ * one bundle and be forgotten in the others.
+ *
+ * ## Why a prompt section instead of shipping the skill tree
+ *
+ * Upstream `qiushi-skill` ships ten skills plus two subagents. A skill is loaded on
+ * demand: reaching one costs a tool call, a file read, and a context switch, and it
+ * happens AFTER the model has already decided what to do. The five rules distilled
+ * here — facts before judgment, the principal contradiction, one main target, the
+ * practice loop, reviewing your own work — are decision rules, so they have to be
+ * present before the decision, not retrievable after it. They fit in about 6 KB.
+ */
+
+import { readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import {
+  PRESET as ZCODE_PRESET,
+  render as renderZcode,
+  standardPlugins,
+  standardSource,
+} from '../../dsh-zcode/scripts/make-preset.mjs'
+import { delegationRows as layerDelegationRows, topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
+
+/**
+ * The delegation facts this bundle inherits UNCHANGED, re-exported so a consumer does
+ * not have to know which sibling defines them. `DISABLED_TOOLS` is the base bundle's
+ * own list (schedule tooling only); it never contains a delegation row here.
+ */
+export { DISABLED_ROWS, DROPPED_TOP_ROWS, REMOVED_TOOL_NAMES, TEAM_TOOL_NAMES } from '../../dsh-zcode-team/scripts/make-preset.mjs'
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+export const PRESET_PATH = join(ROOT, 'cordis.patch.yml')
+/** The methodology prose this bundle ships; a copy of the authored file below. */
+export const METHODOLOGY_FILE = join(ROOT, 'text', 'methodology.md')
+/**
+ * The one authored copy. All three qiushi bundles ship the same prose, and this is the
+ * file an editor changes; the copies in the sibling bundles are rewritten from it.
+ */
+export const METHODOLOGY_SOURCE = resolve(ROOT, '..', 'dsh-qiushi-ptc-team', 'text', 'methodology.md')
+
+/** Preset identity this bundle contributes. */
+export const PRESET = {
+  rowId: 'preset-qiushi',
+  id: 'qiushi',
+  // One past the base preset, so the picker lists the derived mode after its parent.
+  order: ZCODE_PRESET.order + 1,
+  name: '求是模式',
+  description: 'ZCode 模式 + 求是方法论：实事求是、主要矛盾、集中兵力、实践循环、自我批评五条规则常驻提示词；原生工具列表与具名子代理，不含任何 Team 工具或 Team 纪律。',
+}
+
+/** The prompt row this bundle contributes, and the id that makes it legible in the patch. */
+export const METHODOLOGY_MODULE = 'dsh-qiushi/methodology'
+export const METHODOLOGY_ROW_ID = 'qiushi-methodology'
+
+/**
+ * The row this bundle's own row follows.
+ *
+ * `zcode-record-nudge` is the last row the base bundle appends, so anchoring there puts
+ * the addition at the end of the preset's plugin list instead of somewhere a later
+ * base-bundle row could push it above.
+ */
+const BASE_LAST_ROW_ANCHOR = [
+  '          - id: zcode-record-nudge',
+  "            name: 'dsh-zcode-mode/record-nudge'",
+].join('\n')
+
+/**
+ * Refresh this bundle's copy of the methodology prose from the authored file.
+ * @returns the bytes written
+ * @throws when the authored file is missing or empty
+ */
+export function syncMethodology() {
+  const prose = readFileSync(METHODOLOGY_SOURCE, 'utf8')
+  if (prose.trim().length === 0) throw new Error('the authored methodology file is empty: ' + METHODOLOGY_SOURCE)
+  writeFileSync(METHODOLOGY_FILE, prose)
+  return Buffer.byteLength(prose)
+}
+
+/**
+ * Re-stamp the preset identity onto the inherited render.
+ *
+ * Line-anchored so a layout change upstream fails loudly instead of leaving two presets
+ * sharing one id, which would make one of them unselectable. order is re-stamped too:
+ * every bundle in the zcode family inherits 6 from dsh-zcode, so leaving it alone would
+ * put this preset in a tie with its parent in the picker's sort.
+ * @param text - the inherited render.
+ * @returns the same patch under this bundle's identity.
+ * @throws when any identity line is not found verbatim.
+ */
+export function renamePreset(text) {
+  const substitutions = [
+    ['    - id: ' + ZCODE_PRESET.rowId + '\n', '    - id: ' + PRESET.rowId + '\n'],
+    ['        id: ' + ZCODE_PRESET.id + '\n', '        id: ' + PRESET.id + '\n'],
+    ['        order: ' + ZCODE_PRESET.order + '\n', '        order: ' + PRESET.order + '\n'],
+    ["        name: '" + ZCODE_PRESET.name + "'\n", "        name: '" + PRESET.name + "'\n"],
+    ["        description: '" + ZCODE_PRESET.description + "'\n", "        description: '" + PRESET.description + "'\n"],
+  ]
+  let out = text
+  for (const [from, to] of substitutions) {
+    if (!out.includes(from)) {
+      throw new Error('preset identity line not found in the inherited render: ' + JSON.stringify(from))
+    }
+    out = out.replace(from, to)
+  }
+  return out
+}
+
+/**
+ * Append this bundle's methodology row after the last row the base bundle appends.
+ *
+ * The fold-back removes exactly the appended text and must recover the input, which is
+ * the whole proof that the addition reached nothing else.
+ * @param text - the inherited render, already re-stamped.
+ * @returns the patch with one more indent-10 row.
+ * @throws when the anchor is missing, appears twice, or the fold-back differs.
+ */
+export function appendMethodologyRow(text) {
+  const at = text.indexOf(BASE_LAST_ROW_ANCHOR)
+  if (at === -1) throw new Error('record-nudge row anchor not found in the inherited render')
+  if (text.indexOf(BASE_LAST_ROW_ANCHOR, at + 1) !== -1) throw new Error('record-nudge row anchor appears more than once')
+  const appended = [
+    '          - id: ' + METHODOLOGY_ROW_ID,
+    "            name: '" + METHODOLOGY_MODULE + "'",
+  ].join('\n')
+  const cut = at + BASE_LAST_ROW_ANCHOR.length
+  const patched = text.slice(0, cut) + '\n' + appended + text.slice(cut)
+  // Fold back: removing exactly the insertion must recover the input byte for byte.
+  if (patched.replace('\n' + appended, '') !== text) {
+    throw new Error('methodology row addition touched bytes outside the appended rows')
+  }
+  return patched
+}
+
+/**
+ * Say in the generated header what this bundle adds, and what it deliberately lacks.
+ *
+ * The inherited header explains the delegation gates and the dropped row of the TEAM
+ * family; nothing there mentions a methodology section, and a reader of the generated
+ * file would otherwise see a row named qiushi-methodology with no explanation of where
+ * its text came from. The second paragraph exists because this bundle is the one member
+ * of the family whose heading does not say "Team", and a reader comparing patches will
+ * look for the gates.
+ * @param text - the rendered patch.
+ * @returns the patch with extra header lines.
+ * @throws when the anchor sentence is not found verbatim, or the note did not land.
+ */
+export function annotateHeader(text) {
+  const anchor = '# must be restated here.\n'
+  if (!text.includes(anchor)) throw new Error('header anchor sentence not found in render output')
+  const note = [
+    '#',
+    '# This bundle also mounts qiushi-methodology (dsh-qiushi/methodology): the',
+    '# 求是 methodology as one always-on prompt section at order -400, before the persona.',
+    '# Its text is text/methodology.md, copied from dsh-qiushi-ptc-team by npm run preset;',
+    '# scripts/check-patch.mjs fails when the copies differ.',
+    '#',
+    '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row and gates',
+    '# NO delegation row: the five subagent* rows and zcode-subagent-return-guidance are',
+    '# inherited enabled, so delegation is the base bundle\'s subagent / subagent_fork /',
+    '# subagent_explore / subagent_general set rather than spawn_teammate.',
+  ].join('\n')
+  const patched = text.replace(anchor, anchor + note + '\n')
+  if (patched === text) throw new Error('header annotation did not land')
+  return patched
+}
+
+/**
+ * Render the bundle patch.
+ * @param args - the derived child list, persona, source text, and its location.
+ * @returns the complete patch file text.
+ */
+export function render(args) {
+  return annotateHeader(renamePreset(appendMethodologyRow(renderZcode(args))))
+}
+
+const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
+if (isMain) {
+  const bytes = syncMethodology()
+  const { repo, file } = standardSource()
+  const sourceText = readFileSync(file, 'utf8')
+  // zcode's own rows, forwarded unchanged: this bundle adds one row and gates none, so
+  // its insertion input is the base bundle's, not standard's.
+  const args = {
+    plugins: standardPlugins(sourceText),
+    persona: readFileSync(join(ROOT, '..', 'dsh-zcode', 'text', 'persona.md'), 'utf8'),
+    delegationRows: layerDelegationRows(),
+    topRows: layerTopRows(),
+    sourceText,
+    sourceFile: file,
+    repo,
+  }
+  const out = render(args)
+  writeFileSync(PRESET_PATH, out)
+  if (render(args) !== out) process.stdout.write('WARNING: generator is not byte-idempotent\n')
+  process.stdout.write('synced text/methodology.md (' + bytes + ' bytes) and wrote cordis.patch.yml ('
+    + out.length + ' chars) from ' + file + '\n')
+}
