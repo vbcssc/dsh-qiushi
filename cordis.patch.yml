@@ -232,6 +232,8 @@
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
+          - id: tool-python
+            name: 'dsh-tool-python'
             disabled: false
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
