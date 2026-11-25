@@ -50,7 +50,7 @@ import {
   standardPlugins,
   standardSource,
 } from '../../dsh-zcode/scripts/make-preset.mjs'
-import { delegationRows as layerDelegationRows, topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
+import { topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
 
 /**
  * The delegation facts this bundle inherits UNCHANGED, re-exported so a consumer does
@@ -272,9 +272,16 @@ export function annotateHeader(text) {
     '# dsh-qiushi-ptc-team\'s English text: that bundle and the two Team presets share an',
     '# English methodology, while this one carries its own Chinese translation.',
     '#',
-    '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row, so',
-    '# delegation is the base bundle\'s subagent / subagent_fork / subagent_explore /',
-    '# subagent_general set rather than spawn_teammate.',
+    '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row:',
+    '# delegation is the base bundle\'s generic subagent and subagent_fork rows rather than',
+    '# spawn_teammate.',
+    '#',
+    '# The two named subagent rows (subagent_explore / subagent_general) are dropped too.',
+    '# They were plain `tool-subagent` rows whose only difference from the generic',
+    '# `subagent` row was a prompt line claiming each had a specialty; the tools themselves',
+    '# inherited the same persona and the same full tool set, so the split told the caller',
+    '# nothing the brief does not. `delegationRows: []` omits them and leaves the rest of',
+    '# the delegation group untouched.',
     '#',
     '# The two upstream orchestration rows ARE gated (see GATED_ORCHESTRATION_ROWS):',
     '# `workflow-ptc` starts each worker with a prompt alone, so a caller cannot attach a',
@@ -305,10 +312,12 @@ if (isMain) {
   const sourceText = readFileSync(file, 'utf8')
   // zcode's own rows, forwarded unchanged: this bundle adds one row and gates none, so
   // its insertion input is the base bundle's, not standard's.
+  // `delegationRows: []` drops the two named subagent rows; an empty list is a documented
+  // no-op in dsh-zcode's insertDelegationRows, which leaves the rest of the group intact.
   const args = {
     plugins: standardPlugins(sourceText),
     persona: readFileSync(PERSONA_FILE, 'utf8'),
-    delegationRows: layerDelegationRows(),
+    delegationRows: [],
     topRows: layerTopRows(),
     sourceText,
     sourceFile: file,

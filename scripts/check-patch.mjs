@@ -48,7 +48,7 @@ import {
 import { PRESET as ZCODE_PRESET } from '../../dsh-zcode/scripts/make-preset.mjs'
 import { SECTION_NAME, SECTION_ORDER } from '../src/methodology.js'
 import { standardPlugins, standardSource } from '../../dsh-zcode/scripts/make-preset.mjs'
-import { delegationRows as layerDelegationRows, topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
+import { topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
 
 const patch = readFileSync(PRESET_PATH, 'utf8')
 const methodology = readFileSync(METHODOLOGY_FILE, 'utf8')
@@ -135,12 +135,20 @@ for (const id of GATED_ORCHESTRATION_ROWS) {
 check('no orchestration row other than the declared two is gated',
   (patch.match(/^ {16}disabled: true$/gm) ?? []).length === GATED_ORCHESTRATION_ROWS.length)
 // The gate must not have eaten the rows it sits between.
-for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork',
-  'tool-subagent-zcode-explore', 'tool-subagent-zcode-general']) {
+for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']) {
   const at = patch.indexOf('              - id: ' + id + '\n')
   check('delegation row "' + id + '" survives ungated',
     at !== -1 && !/\n {16}disabled: true\n/.test(patch.slice(at, at + 220)))
 }
+// The two named subagent rows are gone: their only difference from the generic row was a
+// prompt line claiming a specialty, and the tools inherited the same persona and tool set.
+for (const id of ['tool-subagent-zcode-explore', 'tool-subagent-zcode-general']) {
+  check('the named subagent row "' + id + '" is not mounted',
+    !patch.includes('- id: ' + id + '\n'))
+}
+check('no prompt text names a named subagent tool',
+  !/subagent_explore|subagent_general/.test(
+    patch.split('\n').filter(line => !line.trimStart().startsWith('#')).join('\n')))
 
 // 5. The text itself. Patterns are the Chinese wording the translated prose actually uses:
 // an English pattern here would pass on a file that had silently reverted to English.
@@ -184,8 +192,6 @@ const DELEGATION_ROWS = [
   'tool-subagent-control',
   'tool-subagent',
   'tool-subagent-fork',
-  'tool-subagent-zcode-explore',
-  'tool-subagent-zcode-general',
 ]
 for (const id of DELEGATION_ROWS) {
   const present = patch.match(new RegExp('^ {14}- id: ' + id + '\\n {16}name: [^\\n]*$', 'm'))
@@ -198,7 +204,7 @@ check('the return-guidance row is still mounted (dropped by the Team bundles)',
 // body, and that replacement is the "Team discipline" this bundle is defined against.
 // Matched on the Chinese wording this bundle authors, since the whole persona is Chinese.
 check('the persona keeps the base delegation body',
-  patch.includes('除通用的 `subagent` 和 `subagent_fork` 工具之外，还有两个具名子代理可用'))
+  patch.includes('除通用的 `subagent` 和 `subagent_fork` 工具之外没有别的委派通道'))
 check('the persona does NOT carry the Team delegation body',
   !patch.includes('hand it to the Agent Team'))
 check('the persona does not promise spawn_teammate', !patch.includes('spawn_teammate({'))
@@ -240,7 +246,7 @@ const sourceText = readFileSync(file, 'utf8')
 const args = {
   plugins: standardPlugins(sourceText),
   persona: readFileSync(PERSONA_FILE, 'utf8'),
-  delegationRows: layerDelegationRows(),
+  delegationRows: [],
   topRows: layerTopRows(),
   sourceText,
   sourceFile: file,
