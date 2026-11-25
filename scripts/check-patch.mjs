@@ -40,6 +40,7 @@ import {
   METHODOLOGY_MODULE,
   METHODOLOGY_ROW_ID,
   PERSONA_FILE,
+  PLAN_MODE_FILE,
   PRESET,
   PRESET_PATH,
   ROOT,
@@ -239,6 +240,48 @@ function personaBlock() {
 // `dsh-zcode` cannot slip through as "different but plausible" text.
 check('the patch carries this bundle\'s own persona, byte for byte',
   personaBlock() === readFileSync(PERSONA_FILE, 'utf8'))
+
+/**
+ * Extract the plan-mode `section: |` body from the patch.
+ *
+ * The body indent is read from the first non-blank line under `section: |` rather than
+ * assumed: upstream ships indent 20, and a stricter guess silently kept only the first
+ * paragraph, which let a swap that left the English body in place pass this gate.
+ * @returns the block-scalar body, or null when the row or its section is absent.
+ */
+function planModeBlock() {
+  const lines = patch.split('\n')
+  const rowAt = lines.findIndex(line => line.trim() === '- id: plan-mode')
+  if (rowAt === -1) return null
+  const sectionAt = lines.findIndex((line, index) => index > rowAt && line.trim() === 'section: |')
+  if (sectionAt === -1) return null
+  const firstBody = lines[sectionAt + 1]
+  if (firstBody === undefined || firstBody.trim() === '') return null
+  const bodyIndent = firstBody.length - firstBody.trimStart().length
+  const body = []
+  for (const line of lines.slice(sectionAt + 1)) {
+    if (line.trim() === '') { body.push(''); continue }
+    if (line.length - line.trimStart().length < bodyIndent) break
+    body.push(line.slice(bodyIndent))
+  }
+  while (body.length > 0 && body.at(-1) === '') body.pop()
+  return body.join('\n') + '\n'
+}
+
+// The plan-mode section is upstream's English text unless this bundle replaces it; the
+// whole point of the swap is that the preset ships the Chinese one instead.
+check('the patch carries this bundle\'s own plan-mode section, byte for byte',
+  planModeBlock() === readFileSync(PLAN_MODE_FILE, 'utf8'))
+check('the plan-mode section is Chinese prose',
+  ((planModeBlock() ?? '').match(/[\u4e00-\u9fff]/g) ?? []).length > 500)
+check('the plan-mode section keeps the exit_plan_mode contract',
+  (planModeBlock() ?? '').includes('exit_plan_mode'))
+// The English body must not survive anywhere in the row: a file that carries both reads
+// as translated while the model still receives upstream's prose.
+check('no English plan-mode body survives in the patch',
+  !patch.includes('You are in plan mode.'))
+check('no English plan-mode exploration paragraph survives',
+  !patch.includes('Explore first. Use non-mutating reads'))
 
 // 7. Idempotence.
 const { repo, file } = standardSource()

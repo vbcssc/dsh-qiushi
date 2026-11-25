@@ -73,6 +73,13 @@ export const PRESET_PATH = join(ROOT, 'cordis.patch.yml')
 export const PERSONA_FILE = join(ROOT, 'text', 'persona.md')
 /** The methodology prose this bundle ships, authored here. */
 export const METHODOLOGY_FILE = join(ROOT, 'text', 'methodology.md')
+/**
+ * The plan-mode prompt, authored here in Chinese.
+ *
+ * Upstream ships this section in English inside `standard.patch.yml`; the generator
+ * restates the whole row, so this file is the only copy that reaches the preset.
+ */
+export const PLAN_MODE_FILE = join(ROOT, 'text', 'plan-mode.md')
 
 /** Preset identity this bundle contributes. */
 export const PRESET = {
@@ -136,6 +143,20 @@ export function requireMethodology() {
 }
 
 /**
+ * Read the authored plan-mode prose, failing loud when it is missing or empty.
+ *
+ * A missing file must not silently leave upstream's English text in place, and an empty
+ * one must not produce a plan-mode row with no instructions.
+ * @returns the prose, without the trailing newline the block scalar adds back.
+ * @throws when the file is missing or empty
+ */
+export function requirePlanModeSection() {
+  const prose = readFileSync(PLAN_MODE_FILE, 'utf8')
+  if (prose.trim().length === 0) throw new Error('the authored plan-mode file is empty: ' + PLAN_MODE_FILE)
+  return prose
+}
+
+/**
  * Re-stamp the preset identity onto the inherited render.
  *
  * Line-anchored so a layout change upstream fails loudly instead of leaving two presets
@@ -162,6 +183,71 @@ export function renamePreset(text) {
     out = out.replace(from, to)
   }
   return out
+}
+
+/**
+ * Replace the plan-mode prompt section with this bundle's Chinese text.
+ *
+ * Upstream ships that section in English inside `standard.patch.yml`, and the bundle-patch
+ * format has no inheritance, so the whole row is restated here by the generator. The
+ * replacement is located by the `section: |` block under the `plan-mode` row and spans to
+ * the first line shallower than the block — the prose contains blank lines, so a regex
+ * over the whole body would have to guess where it ends.
+ *
+ * Fold-back removes exactly the inserted block and must recover the input: that is the
+ * proof the replacement reached nothing outside the block scalar.
+ * @param text - the rendered patch.
+ * @returns the patch with the plan-mode body in Chinese.
+ * @throws when the row or its section is missing, or the fold-back differs.
+ */
+export function swapPlanModeSection(text) {
+  const rowAt = text.indexOf('              - id: plan-mode\n')
+  if (rowAt === -1) throw new Error('plan-mode row not found at indent 14')
+  if (text.indexOf('              - id: plan-mode\n', rowAt + 1) !== -1) {
+    throw new Error('plan-mode row appears more than once')
+  }
+  const sectionAt = text.indexOf('                  section: |\n', rowAt)
+  if (sectionAt === -1) throw new Error('plan-mode section block not found under its row')
+  const bodyStart = sectionAt + '                  section: |\n'.length
+  // The body indent is the indent of its first non-blank line, not a guessed constant:
+  // upstream ships indent 20 here, and hardcoding 22 made this function treat the whole
+  // English body as "not the block", insert the Chinese text above it, and leave both in
+  // the file while the fold-back still passed against an empty original.
+  const firstLineEnd = text.indexOf('\n', bodyStart)
+  const firstLine = text.slice(bodyStart, firstLineEnd === -1 ? text.length : firstLineEnd)
+  if (firstLine.trim() === '') throw new Error('plan-mode section body is empty')
+  const bodyIndent = ' '.repeat(firstLine.length - firstLine.trimStart().length)
+  // End of the block scalar: the first non-blank line indented less than the body.
+  let cursor = bodyStart
+  let bodyEnd = bodyStart
+  while (cursor < text.length) {
+    const eol = text.indexOf('\n', cursor)
+    const lineEnd = eol === -1 ? text.length : eol
+    const line = text.slice(cursor, lineEnd)
+    if (line.trim() !== '' && !line.startsWith(bodyIndent)) break
+    bodyEnd = eol === -1 ? text.length : eol + 1
+    cursor = eol === -1 ? text.length : eol + 1
+  }
+  const original = text.slice(bodyStart, bodyEnd)
+  if (original.trim() === '') throw new Error('plan-mode section body extracted as empty')
+  const replacement = requirePlanModeSection()
+    .replace(/\s+$/, '')
+    .split('\n')
+    .map(line => (line.length > 0 ? bodyIndent + line : ''))
+    .join('\n') + '\n'
+  const patched = text.slice(0, bodyStart) + replacement + text.slice(bodyEnd)
+  if (patched.replace(replacement, original) !== text) {
+    throw new Error('plan-mode swap touched bytes outside the section block')
+  }
+  // The English body must be gone: a swap that leaves it behind reads as "translated"
+  // while the model still receives upstream's prose.
+  const swappedBody = patched.slice(bodyStart, bodyStart + replacement.length)
+  const rest = patched.slice(0, bodyStart) + patched.slice(bodyStart + replacement.length)
+  if (rest.includes(original.trim().split('\n')[0])) {
+    throw new Error('plan-mode English body survives the swap')
+  }
+  if (swappedBody !== replacement) throw new Error('plan-mode replacement did not land at the body')
+  return patched
 }
 
 /**
@@ -302,7 +388,7 @@ export function annotateHeader(text) {
  * @returns the complete patch file text.
  */
 export function render(args) {
-  return annotateHeader(renamePreset(appendMethodologyRow(gateOrchestrationRows(renderZcode(args)))))
+  return annotateHeader(swapPlanModeSection(renamePreset(appendMethodologyRow(gateOrchestrationRows(renderZcode(args))))))
 }
 
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
