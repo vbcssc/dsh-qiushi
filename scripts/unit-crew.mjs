@@ -180,7 +180,7 @@ await test('skipping ahead is refused at the call, and the run is not credited',
     async (report) => {
       const refusal = await report({ step: 2, status: 'done', note: 'jumped' })
       // The refusal must name what was expected, so the worker can correct itself.
-      assert.match(String(refusal), /expected step 1/)
+      assert.match(String(refusal), /期望第 1 步/)
     },
   ])
   const run = callDispatch(tools, {})
@@ -199,7 +199,7 @@ await test('repeating a step is refused, so progress cannot be faked', async () 
     async (report) => {
       await report({ step: 1, status: 'done', note: 'first' })
       const again = await report({ step: 1, status: 'done', note: 'again' })
-      assert.match(String(again), /already reported/)
+      assert.match(String(again), /已经报过/)
     },
   ])
   const run = callDispatch(tools, {})
@@ -218,7 +218,7 @@ await test('a blocked step stops the run and its reason reaches the dispatcher',
       await report({ step: 1, status: 'done', note: 'read it' })
       await report({ step: 2, status: 'blocked', note: 'file does not exist' })
       const after = await report({ step: 3, status: 'done', note: 'ignored' })
-      assert.match(String(after), /already stopped/)
+      assert.match(String(after), /已在第 2 步停下/)
     },
   ])
   const run = callDispatch(tools, {})
@@ -229,7 +229,7 @@ await test('a blocked step stops the run and its reason reaches the dispatcher',
   }
   const value = await run
   assert.equal(value.workers[0].ok, false)
-  assert.match(value.workers[0].problem, /blocked at step 2/)
+  assert.match(value.workers[0].problem, /在第 2 步 blocked/)
   assert.match(value.workers[0].problem, /does not exist/)
 })
 
@@ -246,7 +246,7 @@ await test('stopping early is reported failed with the count reached', async () 
   const value = await run
   assert.equal(value.workers[0].ok, false)
   assert.equal(value.workers[0].stepsDone, 1)
-  assert.match(value.workers[0].problem, /stopped after step 1 of 3/)
+  assert.match(value.workers[0].problem, /走完 3 步中的第 1 步就停下了/)
 })
 
 await test('two workers keep separate ledgers', async () => {
@@ -307,7 +307,7 @@ await test('an empty task list is rejected', async () => {
   const { tools } = await harness([])
   await assert.rejects(
     () => callDispatch(tools, { tasks: [] }),
-    /tasks must be a non-empty array/,
+    /tasks 必须是非空数组/,
   )
 })
 

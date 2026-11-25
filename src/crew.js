@@ -101,23 +101,23 @@ function recordStep(ledger, args) {
   const expected = ledger.completed + 1
 
   if (ledger.blocked !== undefined) {
-    return `refused: this run already stopped at step ${ledger.blocked.step} (${ledger.blocked.reason}). Do not continue.`
+    return `已拒绝：本次运行已在第 ${ledger.blocked.step} 步停下（${ledger.blocked.reason}）。不要再继续。`
   }
   if (step !== expected) {
     // Both directions are refused, and the message names the truth so the worker can act:
     // a skipped step means it must go back, a repeated one means it already reported.
     const hint = step < expected
-      ? `step ${step} was already reported`
-      : `step ${expected} has not been reported yet`
-    return `refused: expected step ${expected}, got ${step} — ${hint}. Report step ${expected} first.`
+      ? `第 ${step} 步已经报过`
+      : `第 ${expected} 步还没有报`
+    return `已拒绝：期望第 ${expected} 步，收到第 ${step} 步 —— ${hint}。请先上报第 ${expected} 步。`
   }
   if (status === 'blocked') {
     const reason = typeof args.note === 'string' && args.note.trim().length > 0
       ? args.note.trim()
-      : 'no reason given'
+      : '未给理由'
     ledger.blocked = { step, reason }
     ledger.walked.push({ step, status, note: reason })
-    return `recorded step ${step} as blocked. The run is stopped; report nothing further.`
+    return `第 ${step} 步已记为 blocked。本次运行停止；不要再上报任何内容。`
   }
 
   ledger.completed = step
@@ -127,9 +127,9 @@ function recordStep(ledger, args) {
 
   if (step === ledger.steps.length) {
     ledger.result = args.result
-    return `recorded step ${step} as done. That was the last step — stop working and end your turn.`
+    return `第 ${step} 步已记为 done。那是最后一步 —— 停止工作，结束你这一轮。`
   }
-  return `recorded step ${step} as done. Next: step ${step + 1} — ${ledger.steps[step].title}`
+  return `第 ${step} 步已记为 done。下一步：第 ${step + 1} 步 —— ${ledger.steps[step].title}`
 }
 
 /**
@@ -139,11 +139,11 @@ function recordStep(ledger, args) {
  */
 function procedureText(steps) {
   const lines = [
-    '## The procedure for this dispatch',
+    '## 本次派工的流程',
     '',
-    `Walk these ${steps.length} steps in order. After EACH one, call \`${STEP_TOOL}\` with that`,
-    'step number, `status: "done"`, and a factual `note`. The call is refused if it is not',
-    'the next step, so report as you go rather than at the end.',
+    `按顺序走完这 ${steps.length} 个步骤。每走完一步，调用 \`${STEP_TOOL}\`，带上该步的`,
+    '编号、`status: "done"` 和一条如实的 `note`。如果提交的不是「下一步」，这次调用',
+    '会被拒绝，所以边做边报，不要攒到最后。',
     '',
   ]
   for (const [index, step] of steps.entries()) {
@@ -154,9 +154,9 @@ function procedureText(steps) {
     lines.push('')
   }
   lines.push(
-    `The last step's call carries \`result\``,
-    'matching the schema you were given. A step you cannot complete is reported as',
-    '`status: "blocked"` with the reason — never skipped and never faked.',
+    '最后一步的调用要带 `result`，',
+    '符合给你的 schema。无法完成的步骤报成 `status: "blocked"` 并写明理由 ——',
+    '绝不跳过，绝不编造。',
   )
   return lines.join('\n')
 }
@@ -176,20 +176,20 @@ function taskPrompt(task, steps) {
   const lines = [task.prompt.trim(), '']
   if (typeof task.writeScope === 'string' && task.writeScope.trim().length > 0) {
     lines.push(
-      '## Write scope',
+      '## 写范围',
       '',
-      `Only modify paths under \`${task.writeScope.trim()}\`. If the work needs a change outside it,`,
-      'report that as a blocked step instead of making the change.',
+      `只修改 \`${task.writeScope.trim()}\` 之下的路径。如果这项工作需要在它之外做改动，`,
+      '把它报成一个 blocked 步骤，而不是直接改。',
       '',
     )
   }
   lines.push(
-    '## Procedure',
+    '## 流程',
     '',
-    `You have ${steps.length} steps to walk in order. After each one, call \`${STEP_TOOL}\` with that`,
-    'step number. The call is refused unless it is exactly the next step, so do not batch them.',
+    `你有 ${steps.length} 个步骤要按顺序走。每走完一步，调用 \`${STEP_TOOL}\`，带上该步的`,
+    '编号。除非提交的正好是下一步，调用会被拒绝，所以不要攒着一次报。',
     '',
-    'The full procedure is also in your system prompt. Read it there before starting.',
+    '完整流程也在你的 system prompt 里。开始之前先在那里读一遍。',
   )
   return lines.join('\n')
 }
@@ -220,12 +220,12 @@ export function apply(ctx) {
       agent.ctx.tools.register(defineTool({
         name: STEP_TOOL,
         description:
-          'Report one completed step of your assigned procedure. Call after each step, in order.',
+          '上报你所领流程中某一步已完成。每走完一步就按顺序调用一次。',
         parameters: {
-          step: { type: 'integer', required: true, description: '1-based step number, exactly the next one.' },
-          status: { type: 'string', enum: ['done', 'blocked'], required: true, description: 'done, or blocked with the reason.' },
-          note: { type: 'string', description: 'What you actually did or saw. Facts, not plans.' },
-          result: { type: 'json', description: 'Only on the final step: the structured result.' },
+          step: { type: 'integer', required: true, description: '从 1 开始的步骤编号，必须正好是下一步。' },
+          status: { type: 'string', enum: ['done', 'blocked'], required: true, description: 'done，或 blocked 并写明理由。' },
+          note: { type: 'string', description: '你实际做了什么、看到了什么。写事实，不写计划。' },
+          result: { type: 'json', description: '只在最后一步：结构化结果。' },
         },
         output: {
           schema: { type: 'string' },
@@ -246,35 +246,34 @@ export function apply(ctx) {
   ctx.tools.register(defineTool({
     name: 'dispatch_crew',
     description:
-      'Run a list of tasks as supervised workers. Every worker receives the same ordered '
-      + 'step list, must report each step through `report_step`, and its result is checked '
-      + 'against that list before it counts as done. Use when several pieces should follow '
-      + 'one procedure; use a plain subagent call for a single piece.',
+      '把一个任务列表当作受监督的工作组运行。每个工作者收到同一份有序步骤清单，'
+      + '必须通过 `report_step` 逐步上报，其结果会对照该清单校验后才算完成。'
+      + '适用于若干件事要遵循同一套流程；只有一件事时用普通的 subagent 调用。',
     parameters: {
       tasks: {
         type: 'array',
         required: true,
-        description: 'One entry per worker. Each becomes a separate agent.',
+        description: '每个工作者对应一项。每项会成为一个独立的代理。',
         items: {
           type: 'object',
           additionalProperties: false,
           properties: {
-            name: { type: 'string', required: true, description: 'Short label for this worker.' },
-            prompt: { type: 'string', required: true, description: 'The task text this worker receives.' },
-            writeScope: { type: 'string', description: 'Advisory path prefix this worker may modify.' },
+            name: { type: 'string', required: true, description: '这个工作者的简短标签。' },
+            prompt: { type: 'string', required: true, description: '这个工作者收到的任务文本。' },
+            writeScope: { type: 'string', description: '建议性的路径前缀，这个工作者可以修改的范围。' },
           },
         },
       },
       steps: {
         type: 'array',
         required: true,
-        description: 'The ordered procedure every worker must walk and report.',
+        description: '每个工作者都必须走完并上报的有序流程。',
         items: {
           type: 'object',
           additionalProperties: false,
           properties: {
-            title: { type: 'string', required: true, description: 'One-line step title.' },
-            description: { type: 'string', description: 'What this step requires.' },
+            title: { type: 'string', required: true, description: '一行步骤标题。' },
+            description: { type: 'string', description: '这一步要求什么。' },
           },
         },
       },
@@ -306,18 +305,18 @@ export function apply(ctx) {
     async execute(args, exec) {
       const caller = exec.agent
       if (caller === undefined) {
-        throw new Error('dispatch_crew: this call has no calling agent; it must be invoked by an Agent')
+        throw new Error('dispatch_crew：这次调用没有调用方代理；它必须由一个 Agent 发起')
       }
       const tasks = args.tasks
       const steps = args.steps
       if (!Array.isArray(tasks) || tasks.length === 0) {
-        throw new Error('dispatch_crew: tasks must be a non-empty array')
+        throw new Error('dispatch_crew：tasks 必须是非空数组')
       }
       if (!Array.isArray(steps) || steps.length === 0) {
-        throw new Error('dispatch_crew: steps must be a non-empty array')
+        throw new Error('dispatch_crew：steps 必须是非空数组')
       }
       if (tasks.length > MAX_WORKERS) {
-        throw new Error(`dispatch_crew: ${tasks.length} tasks exceeds the ceiling of ${MAX_WORKERS}; split the work`)
+        throw new Error(`dispatch_crew：${tasks.length} 个任务超过了 ${MAX_WORKERS} 的上限；请拆分工作`)
       }
 
       const settled = await Promise.allSettled(tasks.map(async (task) => {
@@ -361,7 +360,7 @@ export function apply(ctx) {
               ok: false,
               stepsDone: 0,
               stepsTotal: steps.length,
-              problem: 'worker failed to run: ' + (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)),
+              problem: '工作者运行失败：' + (outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason)),
             }
           }
           const { ledger } = outcome.value
@@ -372,16 +371,16 @@ export function apply(ctx) {
             ...ledger.result === undefined ? {} : { result: ledger.result },
           }
           if (ledger.installError !== undefined) {
-            return { ...base, ok: false, problem: 'procedure could not be installed: ' + ledger.installError }
+            return { ...base, ok: false, problem: '流程安装失败：' + ledger.installError }
           }
           if (ledger.blocked !== undefined) {
-            return { ...base, ok: false, problem: `blocked at step ${ledger.blocked.step}: ${ledger.blocked.reason}` }
+            return { ...base, ok: false, problem: `在第 ${ledger.blocked.step} 步 blocked：${ledger.blocked.reason}` }
           }
           if (ledger.completed < steps.length) {
             return {
               ...base,
               ok: false,
-              problem: `stopped after step ${ledger.completed} of ${steps.length}; the procedure was not completed`,
+              problem: `走完 ${steps.length} 步中的第 ${ledger.completed} 步就停下了；流程没有完成`,
             }
           }
           return { ...base, ok: true }
@@ -398,12 +397,12 @@ export function apply(ctx) {
  */
 function renderSummary(value) {
   const rows = (value?.workers ?? []).map((worker) => {
-    const head = `${worker.ok ? 'OK  ' : 'FAIL'} ${worker.name} — ${worker.stepsDone}/${worker.stepsTotal} steps`
+    const head = `${worker.ok ? 'OK  ' : 'FAIL'} ${worker.name} —— ${worker.stepsDone}/${worker.stepsTotal} 步`
     return worker.problem === undefined ? head : `${head}\n     ${worker.problem}`
   })
   const failed = (value?.workers ?? []).filter(worker => !worker.ok).length
   return [
-    `dispatch_crew: ${rows.length - failed} of ${rows.length} worker(s) completed the procedure`,
+    `dispatch_crew：${rows.length} 个工作者中有 ${rows.length - failed} 个走完了流程`,
     '',
     ...rows,
   ].join('\n')

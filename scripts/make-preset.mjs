@@ -61,13 +61,18 @@ export { DISABLED_ROWS, DROPPED_TOP_ROWS, REMOVED_TOOL_NAMES, TEAM_TOOL_NAMES } 
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 export const PRESET_PATH = join(ROOT, 'cordis.patch.yml')
-/** The methodology prose this bundle ships; a copy of the authored file below. */
-export const METHODOLOGY_FILE = join(ROOT, 'text', 'methodology.md')
 /**
- * The one authored copy. All three qiushi bundles ship the same prose, and this is the
- * file an editor changes; the copies in the sibling bundles are rewritten from it.
+ * The persona prose this bundle ships, authored here rather than read from `dsh-zcode`.
+ *
+ * This bundle still imports `dsh-zcode`'s generator, but not its persona: `render()`
+ * takes the text as an argument, so owning the text is independent of borrowing the
+ * composition. The cost is real and intended — an edit to `dsh-zcode`'s persona no
+ * longer reaches this preset, and a reader who wants both to say the same thing must
+ * change both.
  */
-export const METHODOLOGY_SOURCE = resolve(ROOT, '..', 'dsh-qiushi-ptc-team', 'text', 'methodology.md')
+export const PERSONA_FILE = join(ROOT, 'text', 'persona.md')
+/** The methodology prose this bundle ships, authored here. */
+export const METHODOLOGY_FILE = join(ROOT, 'text', 'methodology.md')
 
 /** Preset identity this bundle contributes. */
 export const PRESET = {
@@ -115,14 +120,18 @@ const BASE_LAST_ROW_ANCHOR = [
 ].join('\n')
 
 /**
- * Refresh this bundle's copy of the methodology prose from the authored file.
- * @returns the bytes written
- * @throws when the authored file is missing or empty
+ * Verify the methodology prose is present and non-empty.
+ *
+ * This bundle AUTHORS its own methodology text (it is the Chinese translation, and no
+ * sibling ships it), so there is nothing to copy in from elsewhere. The check stays so a
+ * truncated or deleted file fails the generator instead of producing a preset with an
+ * empty prompt section.
+ * @returns the bytes of the authored text
+ * @throws when the file is missing or empty
  */
-export function syncMethodology() {
-  const prose = readFileSync(METHODOLOGY_SOURCE, 'utf8')
-  if (prose.trim().length === 0) throw new Error('the authored methodology file is empty: ' + METHODOLOGY_SOURCE)
-  writeFileSync(METHODOLOGY_FILE, prose)
+export function requireMethodology() {
+  const prose = readFileSync(METHODOLOGY_FILE, 'utf8')
+  if (prose.trim().length === 0) throw new Error('the authored methodology file is empty: ' + METHODOLOGY_FILE)
   return Buffer.byteLength(prose)
 }
 
@@ -251,8 +260,17 @@ export function annotateHeader(text) {
     '#   qiushi-methodology   (dsh-qiushi/methodology)   prompt section, order -400',
     '#   qiushi-crew          (dsh-qiushi/crew)          the dispatch_crew tool',
     '#',
-    '# The methodology text is text/methodology.md, copied from dsh-qiushi-ptc-team by',
-    '# npm run preset; scripts/check-patch.mjs fails when the copies differ.',
+    '# All prompt prose in this bundle is Chinese: text/persona.md and',
+    '# text/methodology.md are authored here, in Chinese, and text/crew-flow.md likewise.',
+    '# No sibling bundle ships this text, so none of it is copied in at generation time.',
+    '#',
+    '# The persona text is this bundle\'s own text/persona.md. It is NOT read from',
+    '# dsh-zcode: the generator borrows that bundle\'s composition, not its prose, so an',
+    '# upstream persona edit does not reach this preset.',
+    '#',
+    '# The methodology text is likewise this bundle\'s own. It is NOT a copy of',
+    '# dsh-qiushi-ptc-team\'s English text: that bundle and the two Team presets share an',
+    '# English methodology, while this one carries its own Chinese translation.',
     '#',
     '# Unlike dsh-qiushi-team / dsh-qiushi-ptc-team, this preset adds NO Team row, so',
     '# delegation is the base bundle\'s subagent / subagent_fork / subagent_explore /',
@@ -282,14 +300,14 @@ export function render(args) {
 
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
 if (isMain) {
-  const bytes = syncMethodology()
+  const bytes = requireMethodology()
   const { repo, file } = standardSource()
   const sourceText = readFileSync(file, 'utf8')
   // zcode's own rows, forwarded unchanged: this bundle adds one row and gates none, so
   // its insertion input is the base bundle's, not standard's.
   const args = {
     plugins: standardPlugins(sourceText),
-    persona: readFileSync(join(ROOT, '..', 'dsh-zcode', 'text', 'persona.md'), 'utf8'),
+    persona: readFileSync(PERSONA_FILE, 'utf8'),
     delegationRows: layerDelegationRows(),
     topRows: layerTopRows(),
     sourceText,
@@ -299,6 +317,6 @@ if (isMain) {
   const out = render(args)
   writeFileSync(PRESET_PATH, out)
   if (render(args) !== out) process.stdout.write('WARNING: generator is not byte-idempotent\n')
-  process.stdout.write('synced text/methodology.md (' + bytes + ' bytes) and wrote cordis.patch.yml ('
+  process.stdout.write('verified text/methodology.md (' + bytes + ' bytes) and wrote cordis.patch.yml ('
     + out.length + ' chars) from ' + file + '\n')
 }

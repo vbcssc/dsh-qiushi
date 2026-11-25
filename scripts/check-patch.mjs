@@ -39,7 +39,7 @@ import {
   METHODOLOGY_FILE,
   METHODOLOGY_MODULE,
   METHODOLOGY_ROW_ID,
-  METHODOLOGY_SOURCE,
+  PERSONA_FILE,
   PRESET,
   PRESET_PATH,
   ROOT,
@@ -95,11 +95,16 @@ check('the methodology row sits inside the preset that declares it', mountedAt !
 check('the methodology row is the last row the preset appends',
   mountedAt > patch.indexOf("name: 'dsh-zcode-mode/record-nudge'", installed))
 
-// 3. The copies of the prose.
-check('text/methodology.md is byte-identical to the authored copy',
-  methodology === readFileSync(METHODOLOGY_SOURCE, 'utf8'))
-check('the authored copy lives in a sibling bundle',
-  METHODOLOGY_SOURCE.includes('dsh-qiushi-ptc-team'))
+// 3. The prose this bundle authors.
+//
+// The text is Chinese and belongs to this bundle alone: no sibling ships it, so the
+// "byte-identical to the authored copy" gate that a shared English text needs would be
+// checking the wrong thing. What still has to hold is that the file is the Chinese one
+// and that it has not been truncated.
+check('text/methodology.md is Chinese prose',
+  ((methodology.match(/[\u4e00-\u9fff]/g) ?? []).length) > 500)
+check('text/methodology.md carries no English section heading',
+  !/^## The principal contradiction$/m.test(methodology))
 
 // 4. Placement of the prompt section.
 check('the section name is namespaced', SECTION_NAME.startsWith('qiushi:'))
@@ -137,21 +142,24 @@ for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork'
     at !== -1 && !/\n {16}disabled: true\n/.test(patch.slice(at, at + 220)))
 }
 
-// 5. The text itself.
+// 5. The text itself. Patterns are the Chinese wording the translated prose actually uses:
+// an English pattern here would pass on a file that had silently reverted to English.
 const required = [
-  ['facts before judgment', /Facts before judgment/],
-  ['the three kinds of statement', /Verified/],
-  ['the stated unknown', /Not known/],
-  ['the principal contradiction', /principal contradiction/i],
-  ['its root test', /Root/],
-  ['one main target', /One main target/],
-  ['the practice loop', /practice loop/i],
-  ['the stop condition', /stop condition/i],
-  ['reviewing your own work', /Reviewing your own work/],
-  ['the review table', /must fix/],
-  ['method routing', /Choosing a method/],
-  ['no mechanical invocation', /Never run a method for the appearance of rigour/],
-  ['the user outranks it', /A direct instruction from the user outranks this section/],
+  ['facts before judgment', /事实先于判断/],
+  ['the three kinds of statement', /已验证/],
+  ['the stated unknown', /尚不清楚/],
+  ['the principal contradiction', /主要矛盾/],
+  ['its cause test', /因果/],
+  ['its root test', /根源/],
+  ['its stage test', /阶段/],
+  ['one main target', /一个主目标/],
+  ['the practice loop', /实践循环/],
+  ['the stop condition', /停止条件/],
+  ['reviewing your own work', /复查自己的工作/],
+  ['the review table', /必须修/],
+  ['method routing', /选择方法/],
+  ['no mechanical invocation', /绝不要为了显得严谨而跑一个方法/],
+  ['the user outranks it', /用户的一条直接指示高于本节/],
 ]
 for (const [label, pattern] of required) check('the text carries ' + label, pattern.test(methodology))
 check('the text stays inside its size budget (<= 8 KB)', Buffer.byteLength(methodology) <= 8192)
@@ -188,19 +196,50 @@ check('the return-guidance row is still mounted (dropped by the Team bundles)',
   patch.includes('          - id: zcode-subagent-return-guidance\n'))
 // The persona must be the BASE bundle's: the Team bundles replace the `# Delegation`
 // body, and that replacement is the "Team discipline" this bundle is defined against.
-const personaPrefix = patch.match(/personaPrefix: '([\s\S]*?)'\n {16}\S/)?.[1] ?? patch
+// Matched on the Chinese wording this bundle authors, since the whole persona is Chinese.
 check('the persona keeps the base delegation body',
-  patch.includes('Two named subagents are available in addition to the generic'))
+  patch.includes('除通用的 `subagent` 和 `subagent_fork` 工具之外，还有两个具名子代理可用'))
 check('the persona does NOT carry the Team delegation body',
   !patch.includes('hand it to the Agent Team'))
 check('the persona does not promise spawn_teammate', !patch.includes('spawn_teammate({'))
+// An English body would mean the translation was lost or the file reverted.
+check('the persona is Chinese prose',
+  ((patch.match(/[\u4e00-\u9fff]/g) ?? []).length) > 3000)
+
+/**
+ * Extract the persona block scalar from the patch.
+ *
+ * Reads the body by indentation rather than by regex, because the prose contains blank
+ * lines and the block ends at the first line shallower than the body indent.
+ * @returns the block-scalar body, or null when no `prefix: |-` line exists.
+ */
+function personaBlock() {
+  const lines = patch.split('\n')
+  const start = lines.findIndex(line => line.trim() === 'prefix: |-')
+  if (start === -1) return null
+  const bodyIndent = lines[start + 1].length - lines[start + 1].trimStart().length
+  const body = []
+  for (const line of lines.slice(start + 1)) {
+    if (line.trim() === '') { body.push(''); continue }
+    if (line.length - line.trimStart().length < bodyIndent) break
+    body.push(line.slice(bodyIndent))
+  }
+  while (body.length > 0 && body.at(-1) === '') body.pop()
+  return body.join('\n') + '\n'
+}
+
+// The decoupling gate: this bundle ships its own persona, so the generated block must
+// equal that local file and nothing else. A regression that points the generator back at
+// `dsh-zcode` cannot slip through as "different but plausible" text.
+check('the patch carries this bundle\'s own persona, byte for byte',
+  personaBlock() === readFileSync(PERSONA_FILE, 'utf8'))
 
 // 7. Idempotence.
 const { repo, file } = standardSource()
 const sourceText = readFileSync(file, 'utf8')
 const args = {
   plugins: standardPlugins(sourceText),
-  persona: readFileSync(new URL('../../dsh-zcode/text/persona.md', import.meta.url), 'utf8'),
+  persona: readFileSync(PERSONA_FILE, 'utf8'),
   delegationRows: layerDelegationRows(),
   topRows: layerTopRows(),
   sourceText,
