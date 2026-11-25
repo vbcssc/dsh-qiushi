@@ -234,6 +234,8 @@
             name: '@deepseek-ai/dsh-tool-bash'
           - id: tool-python
             name: 'dsh-tool-python'
+          - id: qiushi-python-guard
+            name: 'dsh-qiushi/python-guard'
             disabled: false
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'

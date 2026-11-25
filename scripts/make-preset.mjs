@@ -167,6 +167,12 @@ export const PYTHON_ROW_ID = 'tool-python'
 
 /** Module the python tool row mounts. */
 export const PYTHON_MODULE = 'dsh-tool-python'
+
+/** Row id of the guard that keeps Python out of `bash`. */
+export const PYTHON_GUARD_ROW_ID = 'qiushi-python-guard'
+
+/** Module the python guard row mounts. */
+export const PYTHON_GUARD_MODULE = 'dsh-qiushi/python-guard'
 export const CREW_ROW_ID = 'qiushi-crew'
 
 /**
@@ -403,12 +409,16 @@ export function swapPlanModeSection(text) {
  * @throws when the `tool-bash` row is missing, appears twice, or the fold-back differs.
  */
 export function appendPythonRow(text) {
+  // Idempotent: a bundle whose parent already added this row must not add it twice.
+  if (text.includes(PYTHON_ROW_MARK)) return text
   const at = text.indexOf(BASH_ROW_ANCHOR)
   if (at === -1) throw new Error('tool-bash row anchor not found in the inherited render')
   if (text.indexOf(BASH_ROW_ANCHOR, at + 1) !== -1) throw new Error('tool-bash row anchor appears more than once')
   const appended = [
     '          - id: ' + PYTHON_ROW_ID,
     "            name: '" + PYTHON_MODULE + "'",
+    '          - id: ' + PYTHON_GUARD_ROW_ID,
+    "            name: '" + PYTHON_GUARD_MODULE + "'",
   ].join('\n')
   const cut = at + BASH_ROW_ANCHOR.length
   const patched = text.slice(0, cut) + '\n' + appended + text.slice(cut)
@@ -420,6 +430,8 @@ export function appendPythonRow(text) {
 }
 
 /** The `tool-bash` row the python row is inserted after. */
+const PYTHON_ROW_MARK = '          - id: tool-python'
+
 const BASH_ROW_ANCHOR = [
   '          - id: tool-bash',
   "            name: '@deepseek-ai/dsh-tool-bash'",

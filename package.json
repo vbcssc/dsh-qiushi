@@ -14,7 +14,8 @@
     "./methodology": "./src/methodology.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json",
-    "./crew": "./src/crew.js"
+    "./crew": "./src/crew.js",
+    "./python-guard": "./src/python-guard.js"
   },
   "dsh": {
     "bundle": {
@@ -31,7 +32,8 @@
   "scripts": {
     "preset": "node scripts/make-preset.mjs",
     "check": "node scripts/check-patch.mjs",
-    "unit": "node scripts/unit-methodology.mjs && node scripts/unit-crew.mjs"
+    "unit": "node scripts/unit-methodology.mjs && node scripts/unit-crew.mjs && node scripts/unit-python-guard.mjs",
+    "unit:python-guard": "node scripts/unit-python-guard.mjs"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
