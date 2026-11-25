@@ -71,6 +71,70 @@ export const PRESET_PATH = join(ROOT, 'cordis.patch.yml')
  * change both.
  */
 export const PERSONA_FILE = join(ROOT, 'text', 'persona.md')
+
+/**
+ * The `# 委派` heading a composed persona must carry, and the heading that ends it.
+ *
+ * The Team bundles replace this section wholesale. They used to read `dsh-zcode`'s English
+ * persona, whose anchors are `# Delegation` / `# Git` / an English approval sentence; this
+ * bundle's persona is Chinese, so those constants cannot find its section and the swap
+ * threw. Exported rather than duplicated there: one bundle authors the anchors the text
+ * actually has.
+ */
+export const DELEGATION_HEADING = '# 委派'
+/** The heading that closes the delegation section. */
+export const PERSONA_NEXT_HEADING = '# Git'
+/**
+ * A sentence inside the delegation section that every variant carries unchanged.
+ *
+ * It marks where the per-variant body ends and the shared approval rule begins, so a
+ * replacement body is spliced in front of it instead of after the section's last line.
+ */
+export const APPROVAL_ANCHOR = '对于难以撤回或面向外部的操作'
+
+/**
+ * Compose a persona from this bundle's text with a replacement delegation body.
+ *
+ * Same operation as `dsh-zcode-team`'s `replaceDelegationSection`, re-based on the Chinese
+ * persona: the heading, the next heading, and the retained tail are all this bundle's own
+ * text, so a variant supplies only the body that differs.
+ * @param body - the replacement delegation prose, without the heading and without the
+ *   approval paragraph (that one is carried through verbatim).
+ * @returns the persona with its delegation section replaced.
+ * @throws when the body is empty, repeats the heading or the approval paragraph, or when
+ *   any anchor is missing or the fold-back differs.
+ */
+export function composePersona(persona, body) {
+  const replacement = body.replace(/\s+$/, '')
+  if (replacement.trim().length === 0) throw new Error('the replacement delegation body is empty')
+  if (replacement.startsWith(DELEGATION_HEADING + '\n') || replacement === DELEGATION_HEADING) {
+    throw new Error('the replacement delegation body must not repeat the "' + DELEGATION_HEADING + '" heading')
+  }
+  if (replacement.includes(APPROVAL_ANCHOR)) {
+    throw new Error('the replacement delegation body must not restate the approval paragraph; it is carried through')
+  }
+  const start = persona.indexOf(DELEGATION_HEADING + '\n')
+  if (start === -1) throw new Error('persona has no "' + DELEGATION_HEADING + '" heading')
+  const end = persona.indexOf(PERSONA_NEXT_HEADING + '\n', start)
+  if (end === -1) throw new Error('persona has no "' + PERSONA_NEXT_HEADING + '" heading after "' + DELEGATION_HEADING + '"')
+
+  const original = persona.slice(start, end)
+  const heading = original.slice(0, original.indexOf('\n\n') + 2)
+  const tailAt = original.indexOf(APPROVAL_ANCHOR)
+  if (tailAt === -1) {
+    throw new Error('"' + APPROVAL_ANCHOR + '" not found inside the "' + DELEGATION_HEADING + '" section; '
+      + 'the authored persona changed layout and the retained tail must be re-derived, not assumed')
+  }
+  const tail = original.slice(tailAt)
+  const swapped = heading + replacement + '\n\n' + tail
+  const next = persona.slice(0, start) + swapped + persona.slice(end)
+  // Fold back: restoring the original section must recover the input exactly.
+  if (next.replace(swapped, original) !== persona) {
+    throw new Error('delegation replacement touched bytes outside the section body')
+  }
+  return next
+}
+
 /** The methodology prose this bundle ships, authored here. */
 export const METHODOLOGY_FILE = join(ROOT, 'text', 'methodology.md')
 /**
