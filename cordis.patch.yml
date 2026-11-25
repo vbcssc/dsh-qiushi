@@ -49,6 +49,10 @@
 # A crew member inherits the CALLER's preset, which is intended: it is the same kind
 # of agent as its dispatcher and reads the same methodology.
 #
+# Two switches in scripts/make-preset.mjs gate the inherited dsh-zcode-mode rows:
+#   off  prompt hints: zcode-situation, zcode-subagent-return-guidance, zcode-read-dedup, zcode-observed-write-hint, zcode-edit-notfound-hint, zcode-shell-hint, zcode-record-nudge
+#   off  guards: zcode-verification-guard, zcode-reproduce-guard
+#
 # Each named subagent is a plain tool-subagent row with no `agentPreset`: DSH 0.2.1
 # removed `persona`/`toolFilter` and a child preset REPLACES the parent inheritance
 # rather than extending it, so a delegating child joins the parent preset and gets

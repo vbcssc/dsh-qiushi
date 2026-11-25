@@ -44,6 +44,7 @@ import {
   PRESET,
   PRESET_PATH,
   ROOT,
+  ZCODE_ROW_SWITCHES,
   render,
 } from './make-preset.mjs'
 import { PRESET as ZCODE_PRESET } from '../../dsh-zcode/scripts/make-preset.mjs'
@@ -133,8 +134,44 @@ for (const id of GATED_ORCHESTRATION_ROWS) {
   const after = patch.slice(at, at + 220)
   check('orchestration row "' + id + '" is gated', /\n {16}disabled: true\n/.test(after))
 }
-check('no orchestration row other than the declared two is gated',
-  (patch.match(/^ {16}disabled: true$/gm) ?? []).length === GATED_ORCHESTRATION_ROWS.length)
+// The gates this bundle itself writes: the two orchestration rows plus whichever inherited
+// rows each switch turns off. Counted by row id rather than by counting `disabled: true`
+// lines in the file, because standard ships three gates of its own (`tool-pwsh`,
+// `tool-schedule`, `tool-plugin-manager`, `tool-plugin-market`) that no switch here owns.
+//
+// The window is the row's own block, from its `- id:` line up to the next sibling row —
+// NOT a slice ending at the `name:` line, which stops one line short of `disabled:` and
+// made every gated row read as ungated.
+const rowBlockOf = (id) => {
+  const at = patch.indexOf('- id: ' + id + '\n')
+  if (at === -1) return null
+  const lineStart = patch.lastIndexOf('\n', at) + 1
+  const indent = at - lineStart
+  const next = patch.indexOf('\n' + ' '.repeat(indent) + '- id: ', at)
+  return patch.slice(at, next === -1 ? patch.length : next)
+}
+const isGated = (id) => {
+  const block = rowBlockOf(id)
+  return block !== null && /^ +disabled: true$/m.test(block)
+}
+const OWN_SWITCH_ROWS = ZCODE_ROW_SWITCHES.flatMap(s => (s.enabled() ? s.rows : []))
+const EXPECTED_GATED_IDS = [...GATED_ORCHESTRATION_ROWS, ...OWN_SWITCH_ROWS]
+check('exactly the rows the switches name are gated',
+  EXPECTED_GATED_IDS.every(isGated))
+// Each inherited row the switches turn off must actually carry its gate, matched by row
+// id so a gate that lands on a neighbouring row is caught rather than counted.
+for (const { rows, enabled, label } of ZCODE_ROW_SWITCHES) {
+  for (const id of rows) {
+    check('inherited row "' + id + '" is present', rowBlockOf(id) !== null)
+    if (!enabled()) continue
+    check(label + ' switch gates "' + id + '"', isGated(id))
+  }
+}
+// The switch must not reach this bundle's own rows, whatever it is set to.
+for (const id of [METHODOLOGY_ROW_ID, CREW_ROW_ID]) {
+  check('own row "' + id + '" is never gated by a zcode switch',
+    rowBlockOf(id) !== null && !isGated(id))
+}
 // The gate must not have eaten the rows it sits between.
 for (const id of ['tool-subagent-control', 'tool-subagent', 'tool-subagent-fork']) {
   const at = patch.indexOf('              - id: ' + id + '\n')

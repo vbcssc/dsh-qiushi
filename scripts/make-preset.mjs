@@ -164,6 +164,65 @@ export const CREW_MODULE = 'dsh-qiushi/crew'
 export const CREW_ROW_ID = 'qiushi-crew'
 
 /**
+ * Switch: gate the inherited `dsh-zcode-mode` rows that only ADD PROMPT TEXT.
+ *
+ * Each of these contributes hints and nudge lines; none of them blocks or rewrites a tool
+ * call. Turning this off makes the model more loosely guided — it hears fewer reminders —
+ * but every tool still behaves identically and nothing fails.
+ *
+ * Separate from {@link DISABLE_ZCODE_GUARDS} because the consequences differ in kind: a
+ * prompt hint that is switched off costs guidance, while a guard that is switched off
+ * costs enforcement.
+ */
+export const DISABLE_ZCODE_PROMPT_HINTS = false
+
+/**
+ * Rows the switch above gates when it is on.
+ *
+ * `zcode-record-nudge` is deliberately included even though this bundle's own rows are
+ * appended after it: the anchor is matched by row id and name, so gating it does not move
+ * the insertion point.
+ */
+export const ZCODE_PROMPT_HINT_ROWS = [
+  'zcode-situation',
+  'zcode-subagent-return-guidance',
+  'zcode-read-dedup',
+  'zcode-observed-write-hint',
+  'zcode-edit-notfound-hint',
+  'zcode-shell-hint',
+  'zcode-record-nudge',
+]
+
+/**
+ * Switch: gate the inherited `dsh-zcode-mode` rows that ENFORCE a turn-boundary contract.
+ *
+ * These two read facts the runtime already recorded — which tools ran, whether any of them
+ * mutated a file, whether any shell call finished with exit code 0 — and refuse the turn
+ * when a claim is unsupported. Switched off, "verify before claiming" and "reproduce before
+ * fixing" become prompt-only: the model can claim completion without running anything, and
+ * can guess at a cause without ever watching the failure. That is exactly the failure mode
+ * these guards exist to catch.
+ */
+export const DISABLE_ZCODE_GUARDS = false
+
+/** Rows the guard switch gates when it is on. */
+export const ZCODE_GUARD_ROWS = [
+  'zcode-verification-guard',
+  'zcode-reproduce-guard',
+]
+
+/**
+ * Every inherited row this bundle can gate, and the switch that decides it.
+ *
+ * One table rather than two code paths: the insertion below has to be identical for both,
+ * and a row listed in neither switch must fail loudly instead of being silently skipped.
+ */
+export const ZCODE_ROW_SWITCHES = [
+  { rows: ZCODE_PROMPT_HINT_ROWS, enabled: () => DISABLE_ZCODE_PROMPT_HINTS, label: 'prompt hints' },
+  { rows: ZCODE_GUARD_ROWS, enabled: () => DISABLE_ZCODE_GUARDS, label: 'guards' },
+]
+
+/**
  * Upstream orchestration rows this bundle gates.
  *
  * `dsh-qiushi` ships them enabled, inherited from `dsh-zcode`. They are gated here because
@@ -343,32 +402,38 @@ export function appendMethodologyRow(text) {
 }
 
 /**
- * Gate {@link GATED_ORCHESTRATION_ROWS} by inserting `disabled: true` under each `name:`.
+ * Insert `disabled: true` under the `name:` of each given row.
  *
  * Offsets are recorded against the ORIGINAL text and folded back by offset. A
  * `String.replace` fold-back cannot work here: the gate text is identical for every row, so
  * removing it would consume the first occurrence twice and report a stray edit. That is the
  * defect `dsh-zcode-team`'s `disableDelegationRows` carries, which is why it is not reused.
  * @param text - the rendered patch.
- * @returns the patch with both orchestration rows gated.
+ * @param ids - row ids to gate.
+ * @param what - what these rows are, for the error messages.
+ * @returns the patch with every listed row gated.
  * @throws when a row is missing, appears twice, or already carries a gate.
  */
-export function gateOrchestrationRows(text) {
+function gateRows(text, ids, what) {
   const inserts = []
-  const gateLine = ' '.repeat(16) + 'disabled: true\n'
-  for (const id of GATED_ORCHESTRATION_ROWS) {
-    const pattern = new RegExp('^ {14}- id: ' + id + '\\n {16}name: [^\\n]*\\n', 'gm')
+  for (const id of ids) {
+    // Indent is read off the match, not assumed: the orchestration rows sit at 14 as
+    // children of the workflow group, while the inherited dsh-zcode-mode rows sit at 10
+    // under the preset's own plugin list. A fixed 14 silently skipped every zcode row.
+    const pattern = new RegExp('^( +)- id: ' + id + '\\n( +)name: [^\\n]*\\n', 'gm')
     const matches = [...text.matchAll(pattern)]
     if (matches.length === 0) {
-      throw new Error('orchestration row `' + id + '` not found at indent 14 in its id/name form')
+      throw new Error(what + ' row `' + id + '` not found in its id/name form')
     }
     if (matches.length !== 1) {
-      throw new Error('orchestration row `' + id + '` appears ' + matches.length + ' times; expected one')
+      throw new Error(what + ' row `' + id + '` appears ' + matches.length + ' times; expected one')
     }
-    const [match] = matches
+    const match = matches[0]
+    const nameIndent = match[2]
     const at = match.index + match[0].length
-    if (text.startsWith(' '.repeat(16) + 'disabled:', at)) {
-      throw new Error('orchestration row `' + id + '` already carries a gate; set it there instead')
+    const gateLine = nameIndent + 'disabled: true\n'
+    if (text.startsWith(nameIndent + 'disabled:', at)) {
+      throw new Error(what + ' row `' + id + '` already carries a gate; set it there instead')
     }
     inserts.push({ at, gate: gateLine })
   }
@@ -379,11 +444,38 @@ export function gateOrchestrationRows(text) {
   let folded = patched
   for (const { at, gate } of [...inserts].sort((a, b) => a.at - b.at)) {
     if (folded.slice(at, at + gate.length) !== gate) {
-      throw new Error('orchestration gate did not land at its recorded offset')
+      throw new Error(what + ' gate did not land at its recorded offset')
     }
     folded = folded.slice(0, at) + folded.slice(at + gate.length)
   }
-  if (folded !== text) throw new Error('orchestration gates touched bytes outside the gated rows')
+  if (folded !== text) throw new Error(what + ' gates touched bytes outside the gated rows')
+  return patched
+}
+
+/**
+ * Gate {@link GATED_ORCHESTRATION_ROWS}, plus the inherited rows either switch turns off.
+ *
+ * Two independent switches: {@link DISABLE_ZCODE_PROMPT_HINTS} gates rows that only add
+ * prompt text, {@link DISABLE_ZCODE_GUARDS} gates the two turn-boundary guards. Both are
+ * off by default, so the default render gates only the orchestration rows.
+ * @param text - the rendered patch.
+ * @returns the patch with every gated row carrying `disabled: true`.
+ * @throws when a row is missing, appears twice, or two switches claim the same row.
+ */
+export function gateOrchestrationRows(text) {
+  const byId = new Map(GATED_ORCHESTRATION_ROWS.map(id => [id, 'orchestration']))
+  let patched = gateRows(text, GATED_ORCHESTRATION_ROWS, 'orchestration')
+  for (const { rows, enabled, label } of ZCODE_ROW_SWITCHES) {
+    for (const id of rows) {
+      const owner = byId.get(id)
+      if (owner !== undefined) {
+        throw new Error('row `' + id + '` is gated by both ' + owner + ' and ' + label + '; keep one owner')
+      }
+      byId.set(id, label)
+    }
+    if (!enabled()) continue
+    patched = gateRows(patched, rows, label)
+  }
   return patched
 }
 
@@ -440,6 +532,10 @@ export function annotateHeader(text) {
     '# leave the model choosing between them on cost rather than on suitability.',
     '# A crew member inherits the CALLER\'s preset, which is intended: it is the same kind',
     '# of agent as its dispatcher and reads the same methodology.',
+    '#',
+    '# Two switches in scripts/make-preset.mjs gate the inherited dsh-zcode-mode rows:',
+    ...ZCODE_ROW_SWITCHES.map(({ rows, enabled, label }) =>
+      '#   ' + (enabled() ? 'ON ' : 'off') + '  ' + label + ': ' + rows.join(', ')),
   ].join('\n')
   const patched = text.replace(anchor, anchor + note + '\n')
   if (patched === text) throw new Error('header annotation did not land')
@@ -452,7 +548,7 @@ export function annotateHeader(text) {
  * @returns the complete patch file text.
  */
 export function render(args) {
-  return annotateHeader(swapPlanModeSection(renamePreset(appendMethodologyRow(gateOrchestrationRows(renderZcode(args))))))
+  return annotateHeader(swapPlanModeSection(renamePreset(gateOrchestrationRows(appendMethodologyRow(renderZcode(args))))))
 }
 
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === resolve(import.meta.filename)
