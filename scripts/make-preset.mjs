@@ -182,17 +182,22 @@ export const CREW_ROW_ID = 'qiushi-crew'
  * call. Turning this off makes the model more loosely guided — it hears fewer reminders —
  * but every tool still behaves identically and nothing fails.
  *
- * ON in this bundle: the rows correct measured defects rather than add a house style.
- * `shell-hint` rewrites a bash-section sentence the renderer contradicts,
- * `observed-write-hint` supplies the half of the `write` refusal the shipped sentence
- * omits, and `edit-notfound-hint` turns a refusal into a locatable diff. See
- * `dsh-zcode/docs/zcode-mode-plugins.md` for the measurement behind each row.
+ * OFF in this bundle — the rows stay mounted. These correct measured defects rather than
+ * add a house style: `shell-hint` rewrites a bash-section sentence the renderer
+ * contradicts, `observed-write-hint` supplies the half of the `write` refusal the
+ * shipped sentence omits, and `edit-notfound-hint` turns a refusal into a locatable
+ * diff. `situation` carries the only statement that bash is mounted and pwsh is not.
+ * See `dsh-zcode/docs/zcode-mode-plugins.md` for the measurement behind each row.
+ *
+ * The two guard switches below are on; this one is not. The distinction is that a guard can
+ * refuse to end a turn, while a hint only adds text — so turning a guard off removes an
+ * obstacle, and turning a hint off removes a correction.
  *
  * Separate from the guard switches below because the consequences differ in kind: a prompt
  * hint that is switched off costs guidance, while a guard that is switched off costs
  * enforcement.
  */
-export const DISABLE_ZCODE_PROMPT_HINTS = true
+export const DISABLE_ZCODE_PROMPT_HINTS = false
 
 /**
  * Rows the switch above gates when it is on.

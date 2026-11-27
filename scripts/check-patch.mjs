@@ -173,16 +173,20 @@ const ALL_INHERITED_ZCODE_ROWS = [
   ...ZCODE_VERIFICATION_GUARD_ROWS,
   ...ZCODE_REPRODUCE_GUARD_ROWS,
 ]
-check('every inherited dsh-zcode-mode row is gated',
-  ALL_INHERITED_ZCODE_ROWS.length === 9 && ALL_INHERITED_ZCODE_ROWS.every(isGated),
-  ALL_INHERITED_ZCODE_ROWS.filter(id => !isGated(id)).join(', ') || 'all 9 gated')
-// All three switches are on as of 2026-11-27, so every inherited row is gated. The two
-// guard switches stay separate even though both are on: the bundle reached this state in
-// steps, and the split is what let the verification guard be evaluated on its own merits
-// rather than switched together with the one that misfired. Keep them separate so a later
-// reversal can restore one without the other.
-check('all three zcode switches are on',
-  DISABLE_ZCODE_PROMPT_HINTS === true
+// Exactly the two guard rows are gated. Asserted as a set rather than "at least these", so
+// a gate that spreads to a hint row fails here — the hints are mounted on purpose.
+const GATED_INHERITED_ZCODE_ROWS = ALL_INHERITED_ZCODE_ROWS.filter(isGated)
+check('exactly the two guard rows are gated, the seven hint rows stay mounted',
+  ALL_INHERITED_ZCODE_ROWS.length === 9
+    && GATED_INHERITED_ZCODE_ROWS.join() === ZCODE_VERIFICATION_GUARD_ROWS.concat(ZCODE_REPRODUCE_GUARD_ROWS).join(),
+  'gated: ' + (GATED_INHERITED_ZCODE_ROWS.join(', ') || 'none'))
+// The two turn-boundary guards are off; the seven prompt-hint rows stay mounted. A guard
+// can refuse to end a turn, so turning one off removes an obstacle; a hint only adds text,
+// so turning one off removes a correction. Both guards are on here because both were turned
+// off by the same request, and the two switches stay separate so either can be restored
+// alone.
+check('the two guard switches are on and the prompt-hint switch is off',
+  DISABLE_ZCODE_PROMPT_HINTS === false
     && DISABLE_ZCODE_VERIFICATION_GUARD === true
     && DISABLE_ZCODE_REPRODUCE_GUARD === true,
   `prompt hints=${DISABLE_ZCODE_PROMPT_HINTS} verification=${DISABLE_ZCODE_VERIFICATION_GUARD} reproduce=${DISABLE_ZCODE_REPRODUCE_GUARD}`)
