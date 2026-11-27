@@ -188,9 +188,9 @@ export const CREW_ROW_ID = 'qiushi-crew'
  * omits, and `edit-notfound-hint` turns a refusal into a locatable diff. See
  * `dsh-zcode/docs/zcode-mode-plugins.md` for the measurement behind each row.
  *
- * Separate from {@link DISABLE_ZCODE_GUARDS} because the consequences differ in kind: a
- * prompt hint that is switched off costs guidance, while a guard that is switched off
- * costs enforcement.
+ * Separate from the guard switches below because the consequences differ in kind: a prompt
+ * hint that is switched off costs guidance, while a guard that is switched off costs
+ * enforcement.
  */
 export const DISABLE_ZCODE_PROMPT_HINTS = true
 
@@ -212,29 +212,46 @@ export const ZCODE_PROMPT_HINT_ROWS = [
 ]
 
 /**
- * Switch: gate the inherited `dsh-zcode-mode` rows that ENFORCE a turn-boundary contract.
+ * Switch: gate the inherited `zcode-verification-guard` row — the turn-boundary check that
+ * a turn which edited files also completed a shell command exiting 0.
  *
- * These two read facts the runtime already recorded — which tools ran, whether any of them
- * mutated a file, whether any shell call finished with exit code 0 — and refuse the turn
- * when a claim is unsupported. Switched off, "verify before claiming" and "reproduce before
- * fixing" become prompt-only: the model can claim completion without running anything, and
- * can guess at a cause without ever watching the failure. That is exactly the failure mode
- * these guards exist to catch.
+ * ON in this bundle: the guard asks for something every real change can supply, and it is
+ * the only harness-level way to stop a turn from reporting work as done without running
+ * anything. The persona states the rule; a prompt cannot enforce it.
  *
- * OFF in this bundle, by the user's decision of 2026-11-27. The trigger was
- * `reproduce-guard`'s false positive on hardware debugging: it keys "source" off the file
- * extension, so every edit to a `.c`/`.h` probe file counts, and adding a diagnostic
- * helper is indistinguishable from changing behaviour. A real session was steered after
- * three edits that were explicitly new diagnostic code, not a fix. `verification-guard`
- * went off with it because both rows share this one switch; the bundle accepts losing the
- * "verify before claiming" enforcement in exchange for not being steered off legitimate
- * probe work.
+ * Read alongside {@link DISABLE_ZCODE_REPRODUCE_GUARD}: the two guards were one switch
+ * until 2026-11-27, and the reason they are now separate is recorded there.
  */
-export const DISABLE_ZCODE_GUARDS = true
+export const DISABLE_ZCODE_VERIFICATION_GUARD = false
 
-/** Rows the guard switch gates when it is on. */
-export const ZCODE_GUARD_ROWS = [
+/** Rows the verification switch gates when it is on. */
+export const ZCODE_VERIFICATION_GUARD_ROWS = [
   'zcode-verification-guard',
+]
+
+/**
+ * Switch: gate the inherited `zcode-reproduce-guard` row — the turn-boundary check that a
+ * turn which edited source also watched something fail first.
+ *
+ * OFF in this bundle, by the user's decision of 2026-11-27. The guard keys "source" off the
+ * file extension (`.c` and `.h` are in `SOURCE_EXTENSIONS`), so in embedded work every
+ * edit to a probe file counts as a fix. A real session was steered after three edits that
+ * were explicitly new diagnostic code — `ppp4_cgact_read`/`ppp4_cgact_set` helpers and an
+ * experiment that removes an action — which is the opposite of what the guard exists to
+ * catch. It offers an escape ("say it is not a fix"), but that escape asks the model to
+ * classify its own work as not-a-change, and new diagnostic code genuinely is a change.
+ *
+ * There is also a causal inversion specific to this work: a probe's purpose is to *produce*
+ * an observable failure (removing the `CGACT=0` action so nothing happens), while the guard
+ * demands a failure be seen *before* the edit. On that class of work the order is backwards
+ * by construction.
+ *
+ * No false positive was ever observed on `verification-guard`, which is why it stays on.
+ */
+export const DISABLE_ZCODE_REPRODUCE_GUARD = true
+
+/** Rows the reproduce switch gates when it is on. */
+export const ZCODE_REPRODUCE_GUARD_ROWS = [
   'zcode-reproduce-guard',
 ]
 
@@ -246,7 +263,16 @@ export const ZCODE_GUARD_ROWS = [
  */
 export const ZCODE_ROW_SWITCHES = [
   { rows: ZCODE_PROMPT_HINT_ROWS, enabled: () => DISABLE_ZCODE_PROMPT_HINTS, label: 'prompt hints' },
-  { rows: ZCODE_GUARD_ROWS, enabled: () => DISABLE_ZCODE_GUARDS, label: 'guards' },
+  {
+    rows: ZCODE_VERIFICATION_GUARD_ROWS,
+    enabled: () => DISABLE_ZCODE_VERIFICATION_GUARD,
+    label: 'verification guard',
+  },
+  {
+    rows: ZCODE_REPRODUCE_GUARD_ROWS,
+    enabled: () => DISABLE_ZCODE_REPRODUCE_GUARD,
+    label: 'reproduce guard',
+  },
 ]
 
 /**
@@ -525,9 +551,10 @@ function gateRows(text, ids, what) {
 /**
  * Gate {@link GATED_ORCHESTRATION_ROWS}, plus the inherited rows either switch turns off.
  *
- * Two independent switches: {@link DISABLE_ZCODE_PROMPT_HINTS} gates rows that only add
- * prompt text, {@link DISABLE_ZCODE_GUARDS} gates the two turn-boundary guards. Both are
- * off by default, so the default render gates only the orchestration rows.
+ * Three independent switches: {@link DISABLE_ZCODE_PROMPT_HINTS} gates rows that only add
+ * prompt text, and the two guard switches gate one turn-boundary guard each. This bundle
+ * switches all of them except `verification-guard`, so the default render gates the
+ * orchestration rows plus the nine inherited `dsh-zcode-mode` rows it turns off.
  * @param text - the rendered patch.
  * @returns the patch with every gated row carrying `disabled: true`.
  * @throws when a row is missing, appears twice, or two switches claim the same row.

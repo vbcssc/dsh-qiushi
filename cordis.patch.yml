@@ -51,7 +51,8 @@
 #
 # Two switches in scripts/make-preset.mjs gate the inherited dsh-zcode-mode rows:
 #   ON   prompt hints: zcode-situation, zcode-subagent-return-guidance, zcode-read-dedup, zcode-observed-write-hint, zcode-edit-notfound-hint, zcode-shell-hint, zcode-record-nudge
-#   ON   guards: zcode-verification-guard, zcode-reproduce-guard
+#   off  verification guard: zcode-verification-guard
+#   ON   reproduce guard: zcode-reproduce-guard
 #
 # Each named subagent is a plain tool-subagent row with no `agentPreset`: DSH 0.2.1
 # removed `persona`/`toolFilter` and a child preset REPLACES the parent inheritance
@@ -392,7 +393,6 @@
             disabled: true
           - id: zcode-verification-guard
             name: 'dsh-zcode-mode/verification-guard'
-            disabled: true
           - id: zcode-record-nudge
             name: 'dsh-zcode-mode/record-nudge'
             disabled: true
