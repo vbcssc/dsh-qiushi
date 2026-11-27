@@ -1,5 +1,5 @@
 # GENERATED — do not hand-edit. The only writer is `npm run preset`
-#   persona text : text/persona.md (9441 chars)
+#   persona text : text/persona.md (9506 chars)
 #   derived from : standard.patch.yml @ D:\docker_and_big_models\开源仓库-分析区\deepseek-harness (r66491b05e3)
 #   source sha256: 3006cc3780cddaa7fb0089e5854e6bbef4409cf1d425930fd835226b95660afd
 #
@@ -71,6 +71,8 @@
             name: '@deepseek-ai/dsh-persona'
             config:
               prefix: |-
+                你接下来所有思考过程、思维链、中间推理步骤，必须全程使用中文，禁止使用英文。reasoning_content 内部全部中文。
+                
                 你是在本 harness 中处理软件工程任务的编码代理。
                 
                 # 运行环境
