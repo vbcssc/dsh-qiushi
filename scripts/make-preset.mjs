@@ -159,6 +159,10 @@ export const PRESET = {
 export const METHODOLOGY_MODULE = 'dsh-qiushi/methodology'
 export const METHODOLOGY_ROW_ID = 'qiushi-methodology'
 
+/** The reasoning-language row, mounted ahead of the methodology. */
+export const LANGUAGE_MODULE = 'dsh-qiushi/language'
+export const LANGUAGE_ROW_ID = 'qiushi-language'
+
 /** The crew dispatcher row this bundle adds, and its module path. */
 export const CREW_MODULE = 'dsh-qiushi/crew'
 
@@ -494,6 +498,8 @@ export function appendMethodologyRow(text) {
   if (at === -1) throw new Error('record-nudge row anchor not found in the inherited render')
   if (text.indexOf(BASE_LAST_ROW_ANCHOR, at + 1) !== -1) throw new Error('record-nudge row anchor appears more than once')
   const appended = [
+    '          - id: ' + LANGUAGE_ROW_ID,
+    "            name: '" + LANGUAGE_MODULE + "'",
     '          - id: ' + METHODOLOGY_ROW_ID,
     "            name: '" + METHODOLOGY_MODULE + "'",
     '          - id: ' + CREW_ROW_ID,
@@ -605,8 +611,9 @@ export function annotateHeader(text) {
   if (!text.includes(anchor)) throw new Error('header anchor sentence not found in render output')
   const note = [
     '#',
-    '# This bundle mounts two of its own rows after the last base row:',
+    '# This bundle mounts three of its own rows after the last base row:',
     '#',
+    '#   qiushi-language      (dsh-qiushi/language)       prompt section, order -450',
     '#   qiushi-methodology   (dsh-qiushi/methodology)   prompt section, order -400',
     '#   qiushi-crew          (dsh-qiushi/crew)          the dispatch_crew tool',
     '#',
