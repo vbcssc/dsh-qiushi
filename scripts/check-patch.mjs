@@ -173,25 +173,19 @@ const ALL_INHERITED_ZCODE_ROWS = [
   ...ZCODE_VERIFICATION_GUARD_ROWS,
   ...ZCODE_REPRODUCE_GUARD_ROWS,
 ]
-// Every inherited row except the verification guard is gated. That guard is the one the
-// split was made to keep: it never misfired, and it is the only harness-level check that a
-// turn reporting completion actually ran something.
-const GATED_ZCODE_IDS = ALL_INHERITED_ZCODE_ROWS.filter(id => id !== 'zcode-verification-guard')
-check('every inherited dsh-zcode-mode row except the verification guard is gated',
-  ALL_INHERITED_ZCODE_ROWS.length === 9 && GATED_ZCODE_IDS.length === 8 && GATED_ZCODE_IDS.every(isGated),
-  GATED_ZCODE_IDS.filter(id => !isGated(id)).join(', ') || 'all 8 gated')
-// The three switches are independent: the reproduce guard is off because it misfires on
-// `.c`/`.h` probe work, while the verification guard stays on — it was never the source
-// of a false positive, and it is the only harness-level check against claiming completion
-// without running anything. Pinned so a future bulk edit cannot quietly re-enable the
-// misfiring one or disable the useful one.
-check('the zcode switches hold the split decision',
+check('every inherited dsh-zcode-mode row is gated',
+  ALL_INHERITED_ZCODE_ROWS.length === 9 && ALL_INHERITED_ZCODE_ROWS.every(isGated),
+  ALL_INHERITED_ZCODE_ROWS.filter(id => !isGated(id)).join(', ') || 'all 9 gated')
+// All three switches are on as of 2026-11-27, so every inherited row is gated. The two
+// guard switches stay separate even though both are on: the bundle reached this state in
+// steps, and the split is what let the verification guard be evaluated on its own merits
+// rather than switched together with the one that misfired. Keep them separate so a later
+// reversal can restore one without the other.
+check('all three zcode switches are on',
   DISABLE_ZCODE_PROMPT_HINTS === true
-    && DISABLE_ZCODE_VERIFICATION_GUARD === false
+    && DISABLE_ZCODE_VERIFICATION_GUARD === true
     && DISABLE_ZCODE_REPRODUCE_GUARD === true,
   `prompt hints=${DISABLE_ZCODE_PROMPT_HINTS} verification=${DISABLE_ZCODE_VERIFICATION_GUARD} reproduce=${DISABLE_ZCODE_REPRODUCE_GUARD}`)
-check('the verification guard stays ungated',
-  !isGated('zcode-verification-guard'))
 // Each inherited row the switches turn off must actually carry its gate, matched by row
 // id so a gate that lands on a neighbouring row is caught rather than counted.
 for (const { rows, enabled, label } of ZCODE_ROW_SWITCHES) {

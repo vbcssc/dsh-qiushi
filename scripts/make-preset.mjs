@@ -215,14 +215,20 @@ export const ZCODE_PROMPT_HINT_ROWS = [
  * Switch: gate the inherited `zcode-verification-guard` row — the turn-boundary check that
  * a turn which edited files also completed a shell command exiting 0.
  *
- * ON in this bundle: the guard asks for something every real change can supply, and it is
- * the only harness-level way to stop a turn from reporting work as done without running
- * anything. The persona states the rule; a prompt cannot enforce it.
+ * OFF in this bundle, by the user's decision of 2026-11-27, alongside
+ * {@link DISABLE_ZCODE_REPRODUCE_GUARD}. This one was kept on through three rounds of the
+ * same decision and turned off last, so the reasoning that argued for keeping it is worth
+ * recording rather than losing: it never produced a false positive here, every real change
+ * can supply the command it asks for, and it is the only harness-level check against a
+ * turn reporting completion without running anything — the persona states that rule, but a
+ * prompt cannot enforce it.
  *
- * Read alongside {@link DISABLE_ZCODE_REPRODUCE_GUARD}: the two guards were one switch
- * until 2026-11-27, and the reason they are now separate is recorded there.
+ * Turning it off is therefore a real loss, not a correction of a defect. What it costs is
+ * not that verification stops happening; it is that nothing notices when it does not.
+ * If a later session reports work as done with no command behind it, this switch is the
+ * first place to look.
  */
-export const DISABLE_ZCODE_VERIFICATION_GUARD = false
+export const DISABLE_ZCODE_VERIFICATION_GUARD = true
 
 /** Rows the verification switch gates when it is on. */
 export const ZCODE_VERIFICATION_GUARD_ROWS = [

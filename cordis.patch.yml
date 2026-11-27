@@ -51,7 +51,7 @@
 #
 # Two switches in scripts/make-preset.mjs gate the inherited dsh-zcode-mode rows:
 #   ON   prompt hints: zcode-situation, zcode-subagent-return-guidance, zcode-read-dedup, zcode-observed-write-hint, zcode-edit-notfound-hint, zcode-shell-hint, zcode-record-nudge
-#   off  verification guard: zcode-verification-guard
+#   ON   verification guard: zcode-verification-guard
 #   ON   reproduce guard: zcode-reproduce-guard
 #
 # Each named subagent is a plain tool-subagent row with no `agentPreset`: DSH 0.2.1
@@ -393,6 +393,7 @@
             disabled: true
           - id: zcode-verification-guard
             name: 'dsh-zcode-mode/verification-guard'
+            disabled: true
           - id: zcode-record-nudge
             name: 'dsh-zcode-mode/record-nudge'
             disabled: true
