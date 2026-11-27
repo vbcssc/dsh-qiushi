@@ -50,8 +50,8 @@
 # of agent as its dispatcher and reads the same methodology.
 #
 # Two switches in scripts/make-preset.mjs gate the inherited dsh-zcode-mode rows:
-#   off  prompt hints: zcode-situation, zcode-subagent-return-guidance, zcode-read-dedup, zcode-observed-write-hint, zcode-edit-notfound-hint, zcode-shell-hint, zcode-record-nudge
-#   off  guards: zcode-verification-guard, zcode-reproduce-guard
+#   ON   prompt hints: zcode-situation, zcode-subagent-return-guidance, zcode-read-dedup, zcode-observed-write-hint, zcode-edit-notfound-hint, zcode-shell-hint, zcode-record-nudge
+#   ON   guards: zcode-verification-guard, zcode-reproduce-guard
 #
 # Each named subagent is a plain tool-subagent row with no `agentPreset`: DSH 0.2.1
 # removed `persona`/`toolFilter` and a child preset REPLACES the parent inheritance
@@ -374,24 +374,33 @@
             disabled: true
           - id: zcode-situation
             name: 'dsh-zcode-mode/situation'
+            disabled: true
           - id: zcode-subagent-return-guidance
             name: 'dsh-zcode-mode/subagent-return-guidance'
+            disabled: true
           - id: zcode-read-dedup
             name: 'dsh-zcode-mode/read-dedup'
+            disabled: true
           - id: zcode-observed-write-hint
             name: 'dsh-zcode-mode/observed-write-hint'
+            disabled: true
           - id: zcode-edit-notfound-hint
             name: 'dsh-zcode-mode/edit-notfound-hint'
+            disabled: true
           - id: zcode-shell-hint
             name: 'dsh-zcode-mode/shell-hint'
+            disabled: true
           - id: zcode-verification-guard
             name: 'dsh-zcode-mode/verification-guard'
+            disabled: true
           - id: zcode-record-nudge
             name: 'dsh-zcode-mode/record-nudge'
+            disabled: true
           - id: qiushi-methodology
             name: 'dsh-qiushi/methodology'
           - id: qiushi-crew
             name: 'dsh-qiushi/crew'
           - id: zcode-reproduce-guard
             name: 'dsh-zcode-mode/reproduce-guard'
+            disabled: true
 

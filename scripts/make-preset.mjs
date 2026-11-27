@@ -182,11 +182,17 @@ export const CREW_ROW_ID = 'qiushi-crew'
  * call. Turning this off makes the model more loosely guided — it hears fewer reminders —
  * but every tool still behaves identically and nothing fails.
  *
+ * ON in this bundle: the rows correct measured defects rather than add a house style.
+ * `shell-hint` rewrites a bash-section sentence the renderer contradicts,
+ * `observed-write-hint` supplies the half of the `write` refusal the shipped sentence
+ * omits, and `edit-notfound-hint` turns a refusal into a locatable diff. See
+ * `dsh-zcode/docs/zcode-mode-plugins.md` for the measurement behind each row.
+ *
  * Separate from {@link DISABLE_ZCODE_GUARDS} because the consequences differ in kind: a
  * prompt hint that is switched off costs guidance, while a guard that is switched off
  * costs enforcement.
  */
-export const DISABLE_ZCODE_PROMPT_HINTS = false
+export const DISABLE_ZCODE_PROMPT_HINTS = true
 
 /**
  * Rows the switch above gates when it is on.
@@ -214,8 +220,17 @@ export const ZCODE_PROMPT_HINT_ROWS = [
  * fixing" become prompt-only: the model can claim completion without running anything, and
  * can guess at a cause without ever watching the failure. That is exactly the failure mode
  * these guards exist to catch.
+ *
+ * OFF in this bundle, by the user's decision of 2026-11-27. The trigger was
+ * `reproduce-guard`'s false positive on hardware debugging: it keys "source" off the file
+ * extension, so every edit to a `.c`/`.h` probe file counts, and adding a diagnostic
+ * helper is indistinguishable from changing behaviour. A real session was steered after
+ * three edits that were explicitly new diagnostic code, not a fix. `verification-guard`
+ * went off with it because both rows share this one switch; the bundle accepts losing the
+ * "verify before claiming" enforcement in exchange for not being steered off legitimate
+ * probe work.
  */
-export const DISABLE_ZCODE_GUARDS = false
+export const DISABLE_ZCODE_GUARDS = true
 
 /** Rows the guard switch gates when it is on. */
 export const ZCODE_GUARD_ROWS = [

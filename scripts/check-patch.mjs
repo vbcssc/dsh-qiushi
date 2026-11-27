@@ -35,6 +35,8 @@ import { join } from 'node:path'
 import {
   CREW_MODULE,
   CREW_ROW_ID,
+  DISABLE_ZCODE_GUARDS,
+  DISABLE_ZCODE_PROMPT_HINTS,
   GATED_ORCHESTRATION_ROWS,
   METHODOLOGY_FILE,
   METHODOLOGY_MODULE,
@@ -44,6 +46,8 @@ import {
   PRESET,
   PRESET_PATH,
   ROOT,
+  ZCODE_GUARD_ROWS,
+  ZCODE_PROMPT_HINT_ROWS,
   ZCODE_ROW_SWITCHES,
   render,
 } from './make-preset.mjs'
@@ -158,6 +162,17 @@ const OWN_SWITCH_ROWS = ZCODE_ROW_SWITCHES.flatMap(s => (s.enabled() ? s.rows : 
 const EXPECTED_GATED_IDS = [...GATED_ORCHESTRATION_ROWS, ...OWN_SWITCH_ROWS]
 check('exactly the rows the switches name are gated',
   EXPECTED_GATED_IDS.every(isGated))
+// The assertions above follow the switches, so flipping both back to `false` would
+// relax them and still pass. The decision of 2026-11-27 is that all nine inherited
+// `dsh-zcode-mode` rows are off in this family, so pin it: a future edit that
+// re-enables one has to say so here, in the place that records why they are off.
+const ALL_INHERITED_ZCODE_ROWS = [...ZCODE_PROMPT_HINT_ROWS, ...ZCODE_GUARD_ROWS]
+check('every inherited dsh-zcode-mode row is gated in the generated patch',
+  ALL_INHERITED_ZCODE_ROWS.length === 9 && ALL_INHERITED_ZCODE_ROWS.every(isGated),
+  ALL_INHERITED_ZCODE_ROWS.filter(id => !isGated(id)).join(', ') || 'all 9 gated')
+check('both zcode switches stay on',
+  DISABLE_ZCODE_PROMPT_HINTS === true && DISABLE_ZCODE_GUARDS === true,
+  `prompt hints=${DISABLE_ZCODE_PROMPT_HINTS} guards=${DISABLE_ZCODE_GUARDS}`)
 // Each inherited row the switches turn off must actually carry its gate, matched by row
 // id so a gate that lands on a neighbouring row is caught rather than counted.
 for (const { rows, enabled, label } of ZCODE_ROW_SWITCHES) {
