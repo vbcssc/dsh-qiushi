@@ -1,2 +1,8 @@
 node_modules
 scripts/.verify-home
+
+# 编辑前的备份，不进仓库
+*.bak-*
+
+# 提交信息临时文件
+msg.txt
