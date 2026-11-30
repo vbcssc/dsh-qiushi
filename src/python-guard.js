@@ -102,6 +102,21 @@ export function denyText(program) {
 }
 
 /**
+ * Resolve the text one preset shows when it denies a bash Python call.
+ *
+ * The preset owns the language: a Chinese preset passes its own wording and its
+ * model never sees an English denial. Omitting `message` keeps the default above,
+ * so every existing row is unchanged.
+ * @param config - the row config; `message` is optional.
+ * @returns a function mapping the matched interpreter to the denial text.
+ */
+export function denialFor(config) {
+  const message = config?.message
+  if (typeof message !== 'string' || message.trim().length === 0) return denyText
+  return () => message
+}
+
+/**
  * The pre-execute listener for one Agent.
  *
  * Any failure falls through to next(): an inspector that cannot decide must not block work
@@ -111,11 +126,25 @@ export function denyText(program) {
  * @returns the decision for this call
  */
 export async function inspect(exec, next) {
+  return await inspectWith(denyText, exec, next)
+}
+
+/**
+ * The listener body with an injectable denial text.
+ *
+ * Kept separate from `inspect` so the exported default stays a stable two-argument
+ * waterfall listener while a preset can supply its own wording.
+ * @param denial - maps the matched interpreter to the model-facing text.
+ * @param exec - the pending call.
+ * @param next - delegates to the rest of the waterfall.
+ * @returns the decision for this call.
+ */
+export async function inspectWith(denial, exec, next) {
   try {
     if (exec?.name !== BASH) return await next()
     const program = pythonCalled(exec.arguments?.command)
     if (program === undefined) return await next()
-    return { kind: 'deny', reason: denyText(program) }
+    return { kind: 'deny', reason: denial(program) }
   } catch {
     return await next()
   }
@@ -125,7 +154,8 @@ export async function inspect(exec, next) {
  * Install the listener for every Agent this row serves.
  * @param ctx - the plugin context
  */
-export function apply(ctx) {
+export function apply(ctx, config = {}) {
+  const denial = denialFor(config)
   const installed = new Map()
 
   /**
@@ -138,7 +168,7 @@ export function apply(ctx) {
     const scoped = agent.ctx
     if (scoped === undefined) return
     try {
-      installed.set(agent, scoped.on('tools/pre-execute', inspect))
+      installed.set(agent, scoped.on('tools/pre-execute', (exec, next) => inspectWith(denial, exec, next)))
     } catch {
       // A row that cannot attach is a missing guard, not a broken preset.
     }

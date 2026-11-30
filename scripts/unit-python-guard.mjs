@@ -28,7 +28,7 @@ import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import Tools from '@deepseek-ai/dsh-tools'
 import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
 
-import { BASH, PYTHON_TOOL, apply, denyText, inspect, pythonCalled } from '../src/python-guard.js'
+import { BASH, PYTHON_TOOL, apply, denialFor, denyText, inspect, pythonCalled } from '../src/python-guard.js'
 
 /** Resolve a package specifier from this project. */
 function requireResolve(specifier) {
@@ -183,6 +183,18 @@ await test('the denial names the replacement and why it is safer', () => {
   assert.ok(text.includes(PYTHON_TOOL), 'a denial must name what to use instead')
   assert.ok(/stdin/i.test(text), 'it must say why the replacement avoids the quoting layer')
   assert.ok(/workdir/i.test(text), 'it must say the replacement keeps the familiar options')
+})
+
+await test('a preset can supply its own denial wording', () => {
+  const mine = 'bash 在这里不跑 Python，请改用 python_run。'
+  const denial = denialFor({ message: mine })
+  assert.equal(denial('python3'), mine, 'the configured text must be used verbatim')
+})
+
+await test('omitting the message keeps the built-in English denial', () => {
+  assert.equal(denialFor({})('python'), denyText('python'), 'default must not change')
+  assert.equal(denialFor(undefined)('python'), denyText('python'), 'no config at all must not change it')
+  assert.equal(denialFor({ message: '   ' })('python'), denyText('python'), 'blank text must not blank the denial')
 })
 
 // ---- the interception, against the real pipeline ----
