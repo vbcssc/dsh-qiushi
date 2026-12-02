@@ -159,10 +159,6 @@ export const PRESET = {
 export const METHODOLOGY_MODULE = 'dsh-qiushi/methodology'
 export const METHODOLOGY_ROW_ID = 'qiushi-methodology'
 
-/** The reasoning-language row, mounted ahead of the methodology. */
-export const LANGUAGE_MODULE = 'dsh-qiushi/language'
-export const LANGUAGE_ROW_ID = 'qiushi-language'
-
 /** The crew dispatcher row this bundle adds, and its module path. */
 export const CREW_MODULE = 'dsh-qiushi/crew'
 
@@ -303,6 +299,18 @@ export const ZCODE_ROW_SWITCHES = [
 export const GATED_ORCHESTRATION_ROWS = [
   'workflow-ptc',
   'tool-workflow',
+]
+
+/**
+ * Rows this bundle turns off outright.
+ *
+ * `tool-fs-search` registers both `glob` and `grep` from one plugin whose config has no
+ * per-tool switch, so gating the row is the only way to remove them. `code_search`
+ * (`dsh-code-search`, a profile bundle rather than a preset row) is unaffected and stays
+ * the way this preset reads code.
+ */
+export const GATED_TOOL_ROWS = [
+  'tool-fs-search',
 ]
 
 /**
@@ -498,8 +506,6 @@ export function appendMethodologyRow(text) {
   if (at === -1) throw new Error('record-nudge row anchor not found in the inherited render')
   if (text.indexOf(BASE_LAST_ROW_ANCHOR, at + 1) !== -1) throw new Error('record-nudge row anchor appears more than once')
   const appended = [
-    '          - id: ' + LANGUAGE_ROW_ID,
-    "            name: '" + LANGUAGE_MODULE + "'",
     '          - id: ' + METHODOLOGY_ROW_ID,
     "            name: '" + METHODOLOGY_MODULE + "'",
     '          - id: ' + CREW_ROW_ID,
@@ -566,7 +572,8 @@ function gateRows(text, ids, what) {
 }
 
 /**
- * Gate {@link GATED_ORCHESTRATION_ROWS}, plus the inherited rows either switch turns off.
+ * Gate {@link GATED_ORCHESTRATION_ROWS} and {@link GATED_TOOL_ROWS}, plus the inherited
+ * rows either switch turns off.
  *
  * Three independent switches: {@link DISABLE_ZCODE_PROMPT_HINTS} gates rows that only add
  * prompt text, and the two guard switches gate one turn-boundary guard each. This bundle
@@ -579,6 +586,7 @@ function gateRows(text, ids, what) {
 export function gateOrchestrationRows(text) {
   const byId = new Map(GATED_ORCHESTRATION_ROWS.map(id => [id, 'orchestration']))
   let patched = gateRows(text, GATED_ORCHESTRATION_ROWS, 'orchestration')
+  patched = gateRows(patched, GATED_TOOL_ROWS, 'tool')
   for (const { rows, enabled, label } of ZCODE_ROW_SWITCHES) {
     for (const id of rows) {
       const owner = byId.get(id)
@@ -611,9 +619,8 @@ export function annotateHeader(text) {
   if (!text.includes(anchor)) throw new Error('header anchor sentence not found in render output')
   const note = [
     '#',
-    '# This bundle mounts three of its own rows after the last base row:',
+    '# This bundle mounts two of its own rows after the last base row:',
     '#',
-    '#   qiushi-language      (dsh-qiushi/language)       prompt section, order -450',
     '#   qiushi-methodology   (dsh-qiushi/methodology)   prompt section, order -400',
     '#   qiushi-crew          (dsh-qiushi/crew)          the dispatch_crew tool',
     '#',

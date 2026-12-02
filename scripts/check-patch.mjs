@@ -39,8 +39,6 @@ import {
   DISABLE_ZCODE_REPRODUCE_GUARD,
   DISABLE_ZCODE_VERIFICATION_GUARD,
   GATED_ORCHESTRATION_ROWS,
-  LANGUAGE_MODULE,
-  LANGUAGE_ROW_ID,
   METHODOLOGY_FILE,
   METHODOLOGY_MODULE,
   METHODOLOGY_ROW_ID,
@@ -57,10 +55,6 @@ import {
 } from './make-preset.mjs'
 import { PRESET as ZCODE_PRESET } from '../../dsh-zcode/scripts/make-preset.mjs'
 import { SECTION_NAME, SECTION_ORDER } from '../src/methodology.js'
-import {
-  SECTION_NAME as LANGUAGE_SECTION_NAME,
-  SECTION_ORDER as LANGUAGE_SECTION_ORDER,
-} from '../src/language.js'
 import { standardPlugins, standardSource } from '../../dsh-zcode/scripts/make-preset.mjs'
 import { topRows as layerTopRows } from '../../dsh-zcode/scripts/layers.mjs'
 
@@ -127,28 +121,11 @@ check('the section renders after the PTC lead', SECTION_ORDER > -500)
 check('the section order is not a value another row already uses',
   !patch.includes('order: ' + SECTION_ORDER + '\n'))
 
-// 4b. The reasoning-language row. Its whole job is placement, so every check below is
-// about where it sits relative to the sections it must precede — a renumbering that left
-// the text in place but moved it after the methodology is the failure mode worth catching.
-const langRows = patch.match(new RegExp('^ {10}- id: ' + LANGUAGE_ROW_ID + '$', 'gm')) ?? []
-check('the language row is mounted exactly once', langRows.length === 1)
-check('the language row names a module this bundle publishes',
-  patch.includes('          - id: ' + LANGUAGE_ROW_ID + '\n'
-    + '            name: ' + "'" + LANGUAGE_MODULE + "'" + '\n'))
-check('package.json exports the language module',
-  pkg.exports?.['./language'] === './src/language.js')
-check('the language section is namespaced', LANGUAGE_SECTION_NAME.startsWith('qiushi:'))
-check('the language section renders after the PTC lead slot',
-  LANGUAGE_SECTION_ORDER > -500)
-check('the language section renders before the methodology', LANGUAGE_SECTION_ORDER < SECTION_ORDER)
-check('the language section order is not a value another row already uses',
-  !patch.includes('order: ' + LANGUAGE_SECTION_ORDER + '\n'))
-check('the language row precedes the methodology row in the preset block',
-  patch.indexOf('- id: ' + LANGUAGE_ROW_ID) < patch.indexOf('- id: ' + METHODOLOGY_ROW_ID))
-check('the language module is a real file on disk',
-  existsSync(join(ROOT, 'src', 'language.js')))
-// It moved out of the persona, and having both would print the rule twice.
-check('the persona no longer repeats the language rule',
+// 4b. The reasoning-language row is gone. The persona must not carry the rule either:
+// dropping the row and leaving the sentence behind would look deleted and still print.
+check('no language row is mounted', !patch.includes('- id: qiushi-language'))
+check('package.json exports no language module', pkg.exports?.['./language'] === undefined)
+check('the persona does not carry the reasoning-language rule',
   !readFileSync(PERSONA_FILE, 'utf8').includes('reasoning_content'))
 
 // 4c. The crew row and the orchestration rows it replaces.
