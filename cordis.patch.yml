@@ -253,11 +253,10 @@
             name: '@deepseek-ai/dsh-time-context'
           - id: tool-bash
             name: '@deepseek-ai/dsh-tool-bash'
+            disabled: false
           - id: tool-python
             name: 'dsh-tool-python'
-          - id: qiushi-python-guard
-            name: 'dsh-qiushi/python-guard'
-            disabled: false
+            disabled: true
           - id: tool-pwsh
             name: '@deepseek-ai/dsh-tool-pwsh'
             disabled: true
@@ -320,6 +319,7 @@
                 config:
                   accumulationRatio: 0.15
                   maxCheckpoints: 4
+                  summaryDetail: claude-zh-chain
               - id: tool-result-pruner
                 name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
                 config:

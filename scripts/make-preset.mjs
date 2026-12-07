@@ -168,11 +168,16 @@ export const PYTHON_ROW_ID = 'tool-python'
 /** Module the python tool row mounts. */
 export const PYTHON_MODULE = 'dsh-tool-python'
 
-/** Row id of the guard that keeps Python out of `bash`. */
-export const PYTHON_GUARD_ROW_ID = 'qiushi-python-guard'
-
-/** Module the python guard row mounts. */
-export const PYTHON_GUARD_MODULE = 'dsh-qiushi/python-guard'
+/**
+ * Whether the python tool row is gated off in the rendered patch.
+ *
+ * The guard row is no longer inserted at all. It existed to steer bash calls to the
+ * python tool, and its denial message named that tool; with the tool gated off the
+ * message would point at a name that resolves to nothing, so the row is dropped
+ * rather than left disabled. The tool row stays in the file, disabled, so a profile
+ * that wants Python back flips one value instead of re-deriving where the row belongs.
+ */
+export const PYTHON_DISABLED = 'true'
 export const CREW_ROW_ID = 'qiushi-crew'
 
 /**
@@ -481,8 +486,7 @@ export function appendPythonRow(text) {
   const appended = [
     '          - id: ' + PYTHON_ROW_ID,
     "            name: '" + PYTHON_MODULE + "'",
-    '          - id: ' + PYTHON_GUARD_ROW_ID,
-    "            name: '" + PYTHON_GUARD_MODULE + "'",
+    '            disabled: ' + PYTHON_DISABLED,
   ].join('\n')
   const cut = at + BASH_ROW_ANCHOR.length
   const patched = text.slice(0, cut) + '\n' + appended + text.slice(cut)
@@ -499,6 +503,7 @@ const PYTHON_ROW_MARK = '          - id: tool-python'
 const BASH_ROW_ANCHOR = [
   '          - id: tool-bash',
   "            name: '@deepseek-ai/dsh-tool-bash'",
+  '            disabled: false',
 ].join('\n')
 
 export function appendMethodologyRow(text) {
