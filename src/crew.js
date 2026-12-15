@@ -337,10 +337,8 @@ export function apply(ctx) {
           label: task.name,
           delivery: 'caller',
           signal: exec.signal,
-          request: {
-            prompt: [{ type: 'text', text: taskPrompt(task, steps) }],
-            parent: caller,
-          },
+          prompt: [{ type: 'text', text: taskPrompt(task, steps) }],
+          parent: caller,
         })
         try {
           await activation.result

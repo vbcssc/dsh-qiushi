@@ -36,8 +36,8 @@
     "unit:python-guard": "node scripts/unit-python-guard.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-system-prompt": ">=0.2.2-rc.1 <0.3.0-0",
+    "@deepseek-ai/cordis": "~4.2.0",
+    "@deepseek-ai/dsh-system-prompt": "^0.3.0-rc.2",
     "dsh-zcode": "*"
   }
 }

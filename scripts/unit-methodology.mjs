@@ -25,7 +25,7 @@ import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
 import { Context } from '@deepseek-ai/cordis'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 import * as Methodology from '../src/methodology.js'
 
@@ -49,7 +49,7 @@ async function test(label, body) {
 
 /** A persona section at the slot the shipped persona occupies, so ordering is observable. */
 function persona(ctx) {
-  return ctx.systemPrompt.section({
+  return ctx.get('systemPrompt').section({
     name: 'test:persona',
     order: 0,
     interpolate: false,
@@ -59,7 +59,7 @@ function persona(ctx) {
 
 /** A section at the slot the PTC lead occupies. */
 function lead(ctx) {
-  return ctx.systemPrompt.section({
+  return ctx.get('systemPrompt').section({
     name: 'test:lead',
     order: -500,
     interpolate: false,
@@ -74,7 +74,7 @@ function lead(ctx) {
  */
 async function harness({ mounted = true } = {}) {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt, {})
+  await mountAgentLoopTestDependencies(ctx)
   // The two neighbours live in the PARENT scope, like the harness's own identity row and
   // the PTC lead: the section under test must order against sections it does not own.
   persona(ctx)
@@ -91,14 +91,14 @@ const SHIPPED = readFileSync(new URL('../text/methodology.md', import.meta.url),
 
 await test('the section renders exactly once under its declared name', async () => {
   const { ctx, key } = await harness()
-  const sections = (await ctx.systemPrompt.assemble({ scope: key })).sections
+  const sections = (await ctx.get('systemPrompt').assemble({ scope: key })).sections
   const mine = sections.filter(section => section.name === Methodology.SECTION_NAME)
   assert.equal(mine.length, 1, 'rendered ' + mine.length + ' times')
 })
 
 await test('the section renders after the lead slot and before the persona', async () => {
   const { ctx, key } = await harness()
-  const sections = (await ctx.systemPrompt.assemble({ scope: key })).sections
+  const sections = (await ctx.get('systemPrompt').assemble({ scope: key })).sections
   const order = sections.map(section => section.name)
   const at = order.indexOf(Methodology.SECTION_NAME)
   assert.ok(at !== -1, 'section missing: ' + order.join(','))
@@ -108,26 +108,26 @@ await test('the section renders after the lead slot and before the persona', asy
 
 await test('the rendered body is the file on disk', async () => {
   const { ctx, key } = await harness()
-  const mine = (await ctx.systemPrompt.assemble({ scope: key })).sections
+  const mine = (await ctx.get('systemPrompt').assemble({ scope: key })).sections
     .find(section => section.name === Methodology.SECTION_NAME)
   assert.equal(mine.text, SHIPPED)
 })
 
 await test('a scope that does not mount the row does not get the section', async () => {
   const { ctx, key } = await harness({ mounted: false })
-  const names = (await ctx.systemPrompt.assemble({ scope: key })).sections.map(section => section.name)
+  const names = (await ctx.get('systemPrompt').assemble({ scope: key })).sections.map(section => section.name)
   assert.ok(!names.includes(Methodology.SECTION_NAME), 'leaked into: ' + names.join(','))
 })
 
 await test('disposing the row removes the section (registry contributions prove disposal)', async () => {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt, {})
+  await mountAgentLoopTestDependencies(ctx)
   const fiber = await ctx.plugin(Methodology)
-  const before = (await ctx.systemPrompt.assemble({})).sections
+  const before = (await ctx.get('systemPrompt').assemble({})).sections
     .some(section => section.name === Methodology.SECTION_NAME)
   assert.ok(before, 'section must render while the row is mounted')
   await fiber.dispose()
-  const after = (await ctx.systemPrompt.assemble({})).sections
+  const after = (await ctx.get('systemPrompt').assemble({})).sections
     .some(section => section.name === Methodology.SECTION_NAME)
   assert.ok(!after, 'the section outlived its plugin')
 })

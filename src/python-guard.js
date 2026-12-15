@@ -40,6 +40,9 @@
 /** Cordis plugin name. */
 export const name = 'qiushi-python-guard'
 
+/** Host services this plugin reads at activation. */
+export const inject = ['agents']
+
 /** The tool this row polices, and the tool it points at. */
 export const BASH = 'bash'
 export const PYTHON_TOOL = 'python_run'

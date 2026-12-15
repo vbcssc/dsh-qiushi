@@ -24,9 +24,7 @@ import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 
 import { Context } from '@deepseek-ai/cordis'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import Tools from '@deepseek-ai/dsh-tools'
-import * as NativeToolExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
 
 import { BASH, PYTHON_TOOL, apply, denialFor, denyText, inspect, pythonCalled } from '../src/python-guard.js'
 
@@ -70,11 +68,7 @@ async function test(label, body) {
  */
 async function harness({ install }) {
   const ctx = new Context()
-  await ctx.plugin(SystemPrompt, {})
-  await ctx.plugin(Tools, {})
-  // 0.2.2 moved execution out of the tools row; without a mounted executor every
-  // assembly that reaches the tool table fails with ToolExecutorUnavailableError.
-  await ctx.plugin(NativeToolExecutor)
+  await mountAgentLoopTestDependencies(ctx)
 
   let preset
   await ctx.plugin(Object.assign((inner) => {
@@ -83,7 +77,7 @@ async function harness({ install }) {
   const presetKey = scopeOf(preset.ctx)
 
   const counter = { executed: 0 }
-  preset.ctx.tools.register({
+  preset.ctx.get('tools').register({
     name: BASH,
     description: 'stand-in for the shipped bash tool',
     parameters: {
@@ -106,19 +100,16 @@ async function harness({ install }) {
 
   if (install) agent.ctx.on('tools/pre-execute', inspect)
 
-  const toolSet = await ctx.tools.resolve({ agent, signal: new AbortController().signal })
-
   /**
    * Dispatch one bash call the way the loop does.
    * @param command - the shell command the model asked for
    * @returns whether it was denied, and the model-facing text
    */
   const run = async (command) => {
-    const batch = await ctx.tools.execute({
+    const batch = await ctx.get('tools').execute({
       calls: [{ type: 'tool-call', id: 'c1', name: BASH, arguments: JSON.stringify({ command }) }],
       signal: new AbortController().signal,
       agent,
-      toolSet,
     })
     const result = batch.results[0].result
     const text = (result.content ?? []).map((block) => block.text ?? '').join('')

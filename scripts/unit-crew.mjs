@@ -295,7 +295,9 @@ await test('the step list is installed as a section and named in the first messa
     assert.ok(section.text.includes(step.title), 'section omits step title: ' + step.title)
   }
   assert.equal(section.interpolate, false)
-  const prompt = entry.spec.request.prompt.map(block => block.text).join('\n')
+  assert.equal(entry.spec.request, undefined, 'the activation spec is flat in dsh 0.3')
+  assert.ok(entry.spec.parent !== undefined, 'the activation carries the caller as parent')
+  const prompt = entry.spec.prompt.map(block => block.text).join('\n')
   // The split is deliberate: the TASK lives in the first message, the PROCEDURE lives in the
   // section. Asserting a step title here would demand it be duplicated in both places.
   assert.match(prompt, /do it/, 'the first message must carry the task text')
